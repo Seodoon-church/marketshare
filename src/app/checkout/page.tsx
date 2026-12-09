@@ -24,9 +24,11 @@ export default function CheckoutPage() {
   const groups = groupByMall(items);
   const totals = sumTotals(groups);
 
-  // 결제: 실제 구현은 기존 PortOne 흐름 연결
-  //   (processCheckout → PortOne SDK → verifyPayment → paymentWebhook).
-  //   lib/payment/payment-service.ts 참고. 현재는 주문완료로 이동.
+  // 결제: 실결제 연결 단계에서 lib/payment/payment-service.ts의 requestServerCheckout
+  //   (processCheckout) → PortOne SDK → verifyPayment → paymentWebhook 로 교체.
+  //   방송 중 담은 상품은 cart item의 liveSessionId가 실려 있으므로, 그때 그 값을
+  //   requestServerCheckout({ ..., liveSessionId })로 넘기면 #2 방송 수수료·세션 매출 귀속이 작동.
+  //   현재는 데모로 주문완료로 이동(데모 상품은 Firestore 미존재 → 서버 체크아웃 대상 아님).
   const placeOrder = () => {
     if (!agree) return;
     window.location.href = '/checkout/done';

@@ -330,6 +330,7 @@ export interface CartItem {
   options: Record<string, string>;
   imageUrl: string;
   stock: number;
+  liveSessionId?: string | null; // 방송 중 담은 경우 라이브 세션 참조(수수료·세션매출 귀속용)
 }
 
 // ---- Category ----

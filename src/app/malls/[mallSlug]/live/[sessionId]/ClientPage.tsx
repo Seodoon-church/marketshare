@@ -129,6 +129,7 @@ export default function ClientPage({
       options: {},
       imageUrl: product.images[0]?.url || '',
       stock: product.stock,
+      liveSessionId: session?.id ?? null, // 방송 중 구매 → 세션·수수료 귀속
     });
 
     setToastMessage('장바구니에 담았습니다');

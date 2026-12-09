@@ -178,6 +178,62 @@ export async function processPaymentWithServerData(params: {
   return { payment: paymentResponse, verified: false };
 }
 
+// ---- Server Checkout (processCheckout) ----
+
+export interface ServerCheckoutItem {
+  productId: string;
+  quantity: number;
+  options?: Record<string, string>;
+}
+
+export interface ServerCheckoutRequest {
+  items: ServerCheckoutItem[];
+  shippingAddress: {
+    name: string;
+    phone: string;
+    zipcode: string;
+    address: string;
+    addressDetail: string;
+  };
+  paymentMethod: string;
+  mallId: string;
+  couponCode?: string;
+  pointsToUse?: number;
+  /** 방송 중 구매로 생성되는 주문이면 라이브 세션 ID — #2 방송 수수료·세션 매출 귀속 */
+  liveSessionId?: string;
+}
+
+export interface ServerCheckoutResult {
+  orderId: string;
+  merchantUid: string;
+  totalAmount: number;
+  breakdown: {
+    subtotal: number;
+    shippingFee: number;
+    couponDiscount: number;
+    pointsUsed: number;
+  };
+}
+
+/**
+ * 서버사이드 체크아웃(processCheckout Cloud Function) 호출.
+ * 재고/쿠폰/포인트/배송비/수수료를 서버에서 검증·계산해 주문을 생성하고
+ * PortOne 결제에 쓸 merchantUid/totalAmount를 반환한다.
+ *
+ * liveSessionId를 넘기면 방송 특가 적용 + 방송 수수료·세션 매출 귀속이 서버에서 처리된다.
+ * (이 함수가 "판매는 우리 플랫폼에서" 루프와 라이브 세션을 잇는 다리)
+ */
+export async function requestServerCheckout(
+  req: ServerCheckoutRequest
+): Promise<ServerCheckoutResult> {
+  const fn = httpsCallable<ServerCheckoutRequest, ServerCheckoutResult>(
+    functions,
+    'processCheckout'
+  );
+  const result = await fn(req);
+  return result.data;
+}
+
 /**
  * Verifies a payment by calling the Cloud Function verification endpoint.
  *

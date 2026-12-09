@@ -12,6 +12,7 @@ import { useLiveSession } from '@/lib/hooks/useLiveSession';
 import { useLiveChat } from '@/lib/hooks/useLiveChat';
 import { startLiveSession, endLiveSession, updateLiveSession } from '@/lib/services/live-service';
 import { getMallProducts } from '@/lib/services/product-service';
+import { LiveVideoPlayer } from '@/components/live/LiveVideoPlayer';
 import type { LiveSessionStatus, LiveMessage } from '@/types/live';
 import type { Product } from '@/types';
 import {
@@ -244,31 +245,35 @@ export default function ClientPage({ sessionId }: { sessionId: string }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Video + Controls */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Video Preview */}
+          {/* Video Preview — 시청 페이지와 동일한 LiveVideoPlayer로 처리(URL 형식 통일) */}
           <Card>
-            {isLive && session.streamUrl ? (
-              <div className="aspect-video bg-black rounded-lg overflow-hidden">
-                <iframe
-                  src={session.streamUrl}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <div className="aspect-video bg-gray-100 rounded-lg flex items-center justify-center">
-                <div className="text-center text-gray-400">
-                  <PlayIcon className="h-16 w-16 mx-auto mb-3" />
-                  <p className="text-sm">
-                    {isScheduled
-                      ? '라이브 방송 대기 중'
-                      : isEnded
-                      ? '라이브 방송이 종료되었습니다'
-                      : '스트리밍 URL을 입력하고 방송을 시작하세요'}
-                  </p>
+            {(() => {
+              // 예정 상태: 입력 중인 streamUrl로 미리보기, 그 외: 저장된 값
+              const previewUrl = isScheduled ? streamUrl : session.vodUrl || session.streamUrl;
+              if (previewUrl) {
+                return (
+                  <LiveVideoPlayer
+                    platform={session.streamPlatform}
+                    url={previewUrl}
+                    isLive={isLive}
+                  />
+                );
+              }
+              return (
+                <div className="aspect-video bg-gray-100 rounded-lg flex items-center justify-center">
+                  <div className="text-center text-gray-400">
+                    <PlayIcon className="h-16 w-16 mx-auto mb-3" />
+                    <p className="text-sm">
+                      {isScheduled
+                        ? '스트리밍 URL을 입력하면 미리보기가 표시됩니다'
+                        : isEnded
+                        ? '라이브 방송이 종료되었습니다'
+                        : '스트리밍 URL을 입력하고 방송을 시작하세요'}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </Card>
 
           {/* Scheduled State */}
@@ -283,7 +288,7 @@ export default function ClientPage({ sessionId }: { sessionId: string }) {
                   <Input
                     value={streamUrl}
                     onChange={(e) => setStreamUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/embed/..."
+                    placeholder="https://youtu.be/... 또는 youtube.com/watch?v=..."
                     type="url"
                   />
                 </div>

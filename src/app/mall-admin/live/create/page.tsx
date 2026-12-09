@@ -282,11 +282,11 @@ export default function CreateLivePage() {
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, streamUrl: e.target.value }))
                 }
-                placeholder="https://www.youtube.com/embed/..."
+                placeholder="https://youtu.be/... 또는 youtube.com/watch?v=..."
                 type="url"
               />
               <p className="mt-1.5 text-xs text-gray-500">
-                나중에 라이브 시작 전에 입력할 수도 있습니다.
+                YouTube 공유 링크(youtu.be / watch / live / embed)를 그대로 붙여넣으면 됩니다. 나중에 라이브 시작 전에 입력할 수도 있습니다.
               </p>
             </div>
           </div>

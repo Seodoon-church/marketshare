@@ -84,6 +84,22 @@ function docToLiveMessage(doc: DocumentSnapshot<DocumentData>): LiveMessage | nu
 }
 
 /**
+ * 플랫폼 전체 라이브 세션 조회 (몰 무관, 소비자 /live 발견 페이지용).
+ * scheduledAt 내림차순 단일 정렬(복합 인덱스 불필요) → 상태 분류는 호출부에서.
+ */
+export async function getAllLiveSessions(max = 60): Promise<LiveSession[]> {
+  const q = query(
+    collection(db, LIVE_SESSIONS_COLLECTION),
+    orderBy('scheduledAt', 'desc'),
+    limit(max)
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => docToLiveSession(d))
+    .filter((s): s is LiveSession => s !== null);
+}
+
+/**
  * Create a new live session
  */
 export async function createLiveSession(input: CreateLiveSessionInput): Promise<LiveSession> {

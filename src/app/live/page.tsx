@@ -1,98 +1,149 @@
 'use client';
 
-import { EdBadge } from '@/components/redesign/EdBadge';
-import { IconChevronLeft } from '@/components/redesign/icons';
+import { useEffect, useState } from 'react';
+import { PageShell, Container } from '@/components/storefront/PageShell';
+import { SectionTitle, Badge } from '@/components/storefront/primitives';
+import { IconEye } from '@/components/storefront/icons';
+import { getAllLiveSessions } from '@/lib/services/live-service';
+import type { LiveSession } from '@/types/live';
 
-const chats = [
-  { who: '뷰티러버', c: '#E8C89A', txt: '세럼 텍스쳐 어때요?' },
-  { who: '건강맨', c: '#7FB99C', txt: '성분 좋아보여요 👍' },
-  { who: '데이지단골', c: '#E8A0C0', txt: '저도 하나 구매할게요!' },
-  { who: '리빙퀸', c: '#9CB8E8', txt: '포장 예쁘네요~' },
-  { who: '쇼핑왕', c: '#D4C490', txt: '지금 구매하면 언제 배송되나요?' },
-];
+function formatSchedule(d: Date): string {
+  return new Date(d).toLocaleString('ko-KR', {
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function LiveCard({ session }: { session: LiveSession }) {
+  const href = `/malls/${session.mallSlug}/live/${session.id}`;
+  const isLive = session.status === 'live';
+  const isScheduled = session.status === 'scheduled';
+  const initial = session.mallName?.charAt(0) ?? '·';
+
+  return (
+    <a href={href} className="group flex flex-col">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-[10px] bg-paper-3">
+        {session.thumbnailUrl ? (
+          <img src={session.thumbnailUrl} alt={session.title} className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-accent-1 text-[40px] font-bold text-accent-4">
+            {initial}
+          </div>
+        )}
+        <span className="absolute left-2 top-2">
+          {isLive ? (
+            <Badge variant="live">LIVE</Badge>
+          ) : isScheduled ? (
+            <Badge variant="scheduled">예정</Badge>
+          ) : (
+            <Badge variant="scheduled">다시보기</Badge>
+          )}
+        </span>
+        {isLive && (
+          <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[11px] text-white">
+            <IconEye size={12} />
+            {session.viewerCount.toLocaleString()}
+          </span>
+        )}
+      </div>
+      <p className="mt-2.5 line-clamp-2 text-[15px] font-semibold text-ink-1">{session.title}</p>
+      <p className="mt-0.5 text-[12px] text-ink-3">{session.mallName}</p>
+      {isScheduled && (
+        <p className="mt-0.5 text-[12px] text-accent-4">{formatSchedule(session.scheduledAt)}</p>
+      )}
+    </a>
+  );
+}
+
+function LiveGrid({ sessions }: { sessions: LiveSession[] }) {
+  return (
+    <div
+      className="mt-6 grid gap-x-4 gap-y-8"
+      style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))' }}
+    >
+      {sessions.map((s) => (
+        <LiveCard key={s.id} session={s} />
+      ))}
+    </div>
+  );
+}
 
 export default function LivePage() {
+  const [sessions, setSessions] = useState<LiveSession[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getAllLiveSessions()
+      .then((list) => { if (active) setSessions(list); })
+      .catch((e) => { console.error('라이브 세션 로딩 실패:', e); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const live = sessions.filter((s) => s.status === 'live');
+  const scheduled = sessions
+    .filter((s) => s.status === 'scheduled')
+    .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+  const replays = sessions.filter((s) => s.status === 'ended' && s.vodUrl);
+
+  const empty = !loading && live.length === 0 && scheduled.length === 0 && replays.length === 0;
+
   return (
-    <div className="relative h-screen bg-[#140d07] overflow-hidden">
-      {/* Video background */}
-      <img src="/images/redesign/live-stage.png" alt="라이브 방송" className="absolute inset-0 w-full h-full object-cover" />
-      <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(20,13,7,.34) 0%, transparent 26%, transparent 52%, rgba(20,13,7,.82) 100%)' }} />
+    <PageShell currentPath="/live" bottomTab="live">
+      {/* 헤더 밴드 */}
+      <section className="bg-ink-1 py-10">
+        <Container>
+          <p className="flex items-center gap-1.5 text-[13px] text-white/70">
+            <span className="inline-block h-[7px] w-[7px] rounded-full bg-clay-2" />
+            지금 방송 중 {live.length}개 · 예정 {scheduled.length}개
+          </p>
+          <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] text-white">라이브 쇼핑</h1>
+          <p className="mt-1 text-[14px] text-white/60">
+            방송은 유튜브 등 외부 라이브로, 구매는 마켓셰어에서.
+          </p>
+        </Container>
+      </section>
 
-      {/* Top bar */}
-      <div className="absolute top-[50px] left-4 right-4 flex items-center gap-[10px] z-10">
-        <a href="/" className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
-          <IconChevronLeft size={18} className="text-white" />
-        </a>
-        <div className="flex items-center gap-2 py-[5px] pr-[5px] pl-[6px] rounded-full bg-black/40 backdrop-blur-sm">
-          <div className="w-[30px] h-[30px] rounded-full bg-brass flex items-center justify-center font-serif text-[15px] font-bold text-white">데</div>
-          <div>
-            <div className="text-[12.5px] font-bold text-white leading-none">데이지 뷰티</div>
-            <div className="font-mono text-[9.5px] text-[#d8c3a0] mt-[3px]">A-204</div>
+      <Container className="pt-10">
+        {loading ? (
+          <div className="py-24 text-center text-[14px] text-ink-3">라이브를 불러오는 중…</div>
+        ) : empty ? (
+          <div className="flex flex-col items-center py-24 text-center">
+            <p className="text-[15px] text-ink-2">진행 중이거나 예정된 라이브가 없습니다.</p>
+            <p className="mt-1 text-[13px] text-ink-3">곧 새로운 방송이 편성됩니다.</p>
+            <a
+              href="/shop"
+              className="mt-5 inline-flex h-11 items-center rounded-lg bg-accent-4 px-5 text-[14px] font-semibold text-white"
+            >
+              쇼핑하러 가기
+            </a>
           </div>
-          <button className="ml-1 py-[5px] px-[11px] bg-brass text-white border-none font-mono text-[10.5px] font-semibold cursor-pointer">팔로우</button>
-        </div>
-        <div className="ml-auto flex gap-1.5">
-          <span className="inline-flex items-center gap-[5px] py-1.5 px-[10px] bg-sale-red text-white font-mono text-[11px] font-semibold tracking-[.04em]">
-            <span className="relative flex w-[6px] h-[6px]">
-              <span className="absolute inset-0 rounded-full bg-white animate-ping" />
-              <span className="relative w-[6px] h-[6px] rounded-full bg-white" />
-            </span>LIVE
-          </span>
-          <span className="inline-flex items-center gap-1 py-1.5 px-[10px] bg-black/45 text-white font-mono text-[11px] font-medium backdrop-blur-sm">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2"><circle cx="12" cy="12" r="3" /><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7" /></svg>1,247
-          </span>
-        </div>
-      </div>
-
-      {/* Pinned product */}
-      <div className="absolute left-4 right-4 bottom-[188px] z-10 flex items-center gap-3 p-[10px] bg-[rgba(20,13,7,.66)] border border-white/14 backdrop-blur-[12px]">
-        <div className="w-[54px] h-[54px] bg-[#2a2018] overflow-hidden flex-none">
-          <img src="/images/redesign/dp5.png" alt="세럼" className="w-full h-full object-cover" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <EdBadge variant="live" className="text-[9.5px]">방송특가</EdBadge>
-            <span className="font-mono text-[11px] text-[#cbb89a] line-through">49,900</span>
-          </div>
-          <div className="text-[13px] font-semibold text-white mt-[5px] truncate">히알루론산 수분 세럼 50ml</div>
-          <div className="font-mono text-[18px] font-semibold text-white mt-[2px]">₩28,400 <span className="text-[11px] text-[#E0A24A]">라방 5%↓</span></div>
-        </div>
-        <button className="flex-none h-[46px] px-[17px] bg-sale-red text-white border-none font-mono text-[13px] font-semibold cursor-pointer">구매</button>
-      </div>
-
-      {/* Chat messages */}
-      <div className="absolute left-0 right-[78px] bottom-24 z-10 px-4 flex flex-col gap-[7px] max-h-[170px] overflow-hidden" style={{ WebkitMaskImage: 'linear-gradient(transparent,#000 30%)' }}>
-        {chats.map((m, i) => (
-          <div key={i} className="flex items-baseline gap-1.5">
-            <span className="text-[11.5px] font-extrabold" style={{ color: m.c }}>{m.who}</span>
-            <span className="text-[12.5px] text-white/92 bg-black/32 py-1 px-[9px] rounded-[11px] backdrop-blur-sm">{m.txt}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Side actions */}
-      <div className="absolute right-[14px] bottom-[200px] z-10 flex flex-col gap-[15px] items-center">
-        {[
-          { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.3A5 5 0 1 0 4 11l8 9 8.8-9.4z" /></svg>, label: '8.2천' },
-          { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7"><rect x="3" y="8" width="18" height="13" /><path d="M3 8l2-4h14l2 4M12 8v13" /></svg>, label: '쿠폰' },
-          { icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8" /></svg>, label: '공유' },
-        ].map((action, i) => (
-          <div key={i} className="flex flex-col items-center gap-1">
-            <div className="w-[46px] h-[46px] rounded-full bg-black/42 backdrop-blur-sm flex items-center justify-center">{action.icon}</div>
-            <span className="font-mono text-[10px] text-white">{action.label}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Comment input */}
-      <div className="absolute left-4 right-4 bottom-[38px] z-10 flex items-center gap-[9px]">
-        <div className="flex-1 h-[46px] rounded-full bg-white/12 border border-white/20 flex items-center px-[18px] backdrop-blur-[6px]">
-          <span className="text-[13px] text-white/60">응원 댓글 보내기…</span>
-        </div>
-        <div className="w-[46px] h-[46px] rounded-full bg-white/16 flex items-center justify-center backdrop-blur-[6px]">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0" /></svg>
-        </div>
-      </div>
-    </div>
+        ) : (
+          <>
+            {live.length > 0 && (
+              <div>
+                <SectionTitle title="지금 방송 중" />
+                <LiveGrid sessions={live} />
+              </div>
+            )}
+            {scheduled.length > 0 && (
+              <div className="pt-14">
+                <SectionTitle title="방송 예정" />
+                <LiveGrid sessions={scheduled} />
+              </div>
+            )}
+            {replays.length > 0 && (
+              <div className="pt-14">
+                <SectionTitle title="다시보기" />
+                <LiveGrid sessions={replays} />
+              </div>
+            )}
+          </>
+        )}
+      </Container>
+    </PageShell>
   );
 }

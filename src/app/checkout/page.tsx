@@ -45,8 +45,18 @@ export default function CheckoutPage() {
   // processCheckout는 몰 단위 → 다중 몰이면 첫 입점몰부터 순차 결제
   const primary = groups[0];
 
+  // PortOne 실키가 설정된 경우에만 실결제. 플레이스홀더/미설정이면 데모(쇼케이스) 유지.
+  const impCode = process.env.NEXT_PUBLIC_PORTONE_IMP_CODE;
+  const portoneConfigured = !!impCode && impCode !== 'imp00000000';
+
   const placeOrder = async () => {
     if (!agree || !primary) return;
+
+    // PortOne 미설정 → 데모 흐름(주문완료로 이동). 키 설정 시 자동으로 실결제 활성화.
+    if (!portoneConfigured) {
+      window.location.href = '/checkout/done';
+      return;
+    }
 
     // 실 결제는 로그인 필요 (비로그인 쇼케이스는 로그인 유도)
     if (!user) {

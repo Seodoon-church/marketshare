@@ -1,70 +1,177 @@
 'use client';
 
-import { EdHeading } from '@/components/redesign/EdHeading';
-import { EdButton } from '@/components/redesign/EdButton';
-import { IconChevronLeft } from '@/components/redesign/icons';
-
-const cartItems = [
-  { id: 'dp5', name: 'DP5 세럼 50ml', mall: '데이지 뷰티', unit: 'A-204', q: 1, lineTotal: '₩18,900', img: '/images/redesign/dp5.png' },
-  { id: 'dp1', name: '멀티비타민 60정', mall: '더헬스랩', unit: 'B-117', q: 2, lineTotal: '₩49,000', img: '/images/redesign/dp1.png' },
-  { id: 'dp9', name: '약산성 샴푸 500ml', mall: '모던리빙', unit: 'C-301', q: 1, lineTotal: '₩16,900', img: '/images/redesign/dp9.png' },
-];
+import { useState } from 'react';
+import { PageShell, Container } from '@/components/storefront/PageShell';
+import { CheckoutSteps } from '@/components/storefront/CheckoutSteps';
+import { Button, QtyStepper } from '@/components/storefront/primitives';
+import { IconX } from '@/components/storefront/icons';
+import { useCartStore } from '@/store/cart-store';
+import { formatKRW } from '@/lib/utils/format';
+import { cartItemKey, groupByMall, sumTotals } from '@/lib/cart/mall-groups';
 
 export default function CartPage() {
-  return (
-    <div className="min-h-screen bg-paper">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-paper px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-[50px] md:pt-6">
-        <div className="flex items-center gap-3 pb-3 border-b-[1.5px] border-ink">
-          <a href="/" className="w-9 h-9 border border-ink flex items-center justify-center">
-            <IconChevronLeft size={18} className="text-ink" />
-          </a>
-          <EdHeading level={2} className="text-[24px]">장바구니</EdHeading>
-          <span className="ml-auto font-mono text-[12px] text-brass">{cartItems.length}점</span>
-        </div>
-      </div>
+  const items = useCartStore((s) => s.items);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const removeItem = useCartStore((s) => s.removeItem);
 
-      <div className="px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-[2px]">
-        {cartItems.map((c) => (
-          <div key={c.id} className="flex gap-[14px] py-[17px] border-b border-[#E3DACA]">
-            <a href={`/products/${c.id}`} className="w-[84px] h-[84px] bg-cream overflow-hidden flex-none">
-              <img src={c.img} alt={c.name} className="w-full h-full object-cover" />
-            </a>
-            <div className="flex-1 min-w-0">
-              <div className="font-mono text-[10px] text-brass tracking-[.04em]">{c.unit} · {c.mall}</div>
-              <div className="text-[13.5px] text-[#2A2520] font-semibold leading-[1.4] mt-1 line-clamp-2">{c.name}</div>
-              <div className="flex items-baseline justify-between mt-[9px]">
-                <span className="font-mono text-[11px] text-[#8A7C68]">수량 {c.q}</span>
-                <span className="font-mono text-[16px] font-semibold text-ink">{c.lineTotal}</span>
-              </div>
+  // 기본은 전체 선택. 해제한 항목만 추적 → 신규 담은 항목은 자동 선택, 마운트 effect 불필요.
+  const [deselected, setDeselected] = useState<Set<string>>(new Set());
+
+  const allKeys = items.map(cartItemKey);
+  const isSelected = (key: string) => !deselected.has(key);
+  const selectedKeys = new Set(allKeys.filter(isSelected));
+  const allSelected = allKeys.length > 0 && selectedKeys.size === allKeys.length;
+  const groups = groupByMall(items, selectedKeys);
+  const totals = sumTotals(groups);
+  const selectedCount = selectedKeys.size;
+
+  const toggle = (key: string) =>
+    setDeselected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const toggleAll = () => setDeselected(allSelected ? new Set(allKeys) : new Set());
+
+  const removeSelected = () => {
+    items.filter((i) => isSelected(cartItemKey(i))).forEach((i) => removeItem(i.productId, i.options));
+  };
+
+  if (items.length === 0) {
+    return (
+      <PageShell mobileBack bottomTab="home">
+        <Container className="pt-8">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-1">장바구니</h1>
+          <div className="flex flex-col items-center py-24 text-center">
+            <p className="text-[15px] text-ink-2">장바구니가 비어 있습니다.</p>
+            <Button variant="primary" size="md" className="mt-5" onClick={() => (window.location.href = '/shop')}>
+              쇼핑하러 가기
+            </Button>
+          </div>
+        </Container>
+      </PageShell>
+    );
+  }
+
+  return (
+    <PageShell mobileBack hideBottomTab>
+      <Container className="pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-1">장바구니</h1>
+          <CheckoutSteps current={1} />
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-8">
+          {/* 좌: 아이템 */}
+          <div className="min-w-[300px] flex-1 basis-[560px]">
+            <div className="flex items-center justify-between border-b border-paper-4 pb-3">
+              <label className="flex cursor-pointer items-center gap-2 text-[14px] text-ink-2">
+                <input type="checkbox" checked={allSelected} onChange={toggleAll} className="h-4 w-4 accent-[#1C2F55]" />
+                전체 선택 ({selectedCount}/{items.length})
+              </label>
+              <button onClick={removeSelected} className="text-[13px] text-ink-3 hover:text-clay-2">선택 삭제</button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {groupByMall(items).map((g) => (
+                <div key={g.mallId} className="overflow-hidden rounded-[10px] border border-paper-4">
+                  <div className="bg-paper-2 px-4 py-2.5 text-[13px] font-semibold text-ink-2">
+                    {g.mallName} · 입점몰 배송
+                  </div>
+                  <div className="divide-y divide-paper-4">
+                    {g.items.map((item) => {
+                      const key = cartItemKey(item);
+                      const sale = item.salePrice ?? item.price;
+                      return (
+                        <div key={key} className="flex gap-3 p-4">
+                          <input
+                            type="checkbox"
+                            checked={isSelected(key)}
+                            onChange={() => toggle(key)}
+                            className="mt-1 h-4 w-4 shrink-0 accent-[#1C2F55]"
+                          />
+                          <a href={`/products/${item.productId}`} className="h-[88px] w-[88px] shrink-0 overflow-hidden rounded-md bg-paper-3">
+                            <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                          </a>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-[14px] text-ink-2">{item.name}</p>
+                            <div className="mt-1 flex items-baseline gap-1.5">
+                              {sale < item.price && (
+                                <span className="text-[12px] text-ink-4 line-through">{formatKRW(item.price)}</span>
+                              )}
+                              <span className="text-[14px] font-bold text-ink-1">{formatKRW(sale)}</span>
+                            </div>
+                            <div className="mt-2 flex items-center justify-between">
+                              <QtyStepper
+                                value={item.quantity}
+                                onChange={(q) => updateQuantity(item.productId, q, item.options)}
+                                size={32}
+                              />
+                              <span className="text-[17px] font-bold text-ink-1">{formatKRW(sale * item.quantity)}</span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => removeItem(item.productId, item.options)}
+                            aria-label="삭제"
+                            className="shrink-0 text-ink-4 hover:text-ink-1"
+                          >
+                            <IconX size={18} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between bg-paper-2 px-4 py-2.5 text-[13px] text-ink-3">
+                    <span>
+                      상품 {formatKRW(g.subtotal)} + 배송비 {g.shippingFee === 0 ? '무료' : formatKRW(g.shippingFee)}
+                    </span>
+                    {g.freeRemaining > 0 && (
+                      <span className="text-accent-4">{formatKRW(g.freeRemaining)} 더 담으면 무료배송</span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
 
-        {/* Summary */}
-        <div className="mt-5 border-t-[1.5px] border-ink pt-4 pb-32 md:pb-16">
-          <div className="flex justify-between py-[7px]">
-            <span className="text-[13px] text-[#6E6253]">상품 금액</span>
-            <span className="font-mono text-[13.5px] text-ink">₩128,700</span>
-          </div>
-          <div className="flex justify-between py-[7px]">
-            <span className="text-[13px] text-[#6E6253]">상품 할인</span>
-            <span className="font-mono text-[13.5px] text-sale-red">-₩43,900</span>
-          </div>
-          <div className="flex justify-between py-[7px]">
-            <span className="text-[13px] text-[#6E6253]">배송비</span>
-            <span className="font-mono text-[13.5px] text-jade">무료</span>
-          </div>
+          {/* 우: 결제 예정 */}
+          <aside className="w-full md:sticky md:top-[180px] md:max-w-[380px] md:flex-1">
+            <div className="rounded-[10px] border border-paper-4 p-5">
+              <h2 className="text-[16px] font-bold text-ink-1">결제 예정 금액</h2>
+              <dl className="mt-4 space-y-2.5 text-[14px]">
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">상품 금액</dt>
+                  <dd className="text-ink-2">{formatKRW(totals.productAmount)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">할인 금액</dt>
+                  <dd className="text-clay-2">- {formatKRW(totals.discount)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">배송비</dt>
+                  <dd className="text-ink-2">{totals.shipping === 0 ? '무료' : formatKRW(totals.shipping)}</dd>
+                </div>
+              </dl>
+              <div className="mt-4 flex items-baseline justify-between border-t border-paper-4 pt-4">
+                <span className="text-[14px] text-ink-2">합계</span>
+                <span className="text-[24px] font-bold text-accent-4">{formatKRW(totals.total)}</span>
+              </div>
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                className="mt-4"
+                disabled={selectedCount === 0}
+                onClick={() => (window.location.href = '/checkout')}
+              >
+                {selectedCount === 0 ? '주문할 상품을 선택하세요' : `${formatKRW(totals.total)} 주문하기`}
+              </Button>
+            </div>
+          </aside>
         </div>
-      </div>
-
-      {/* Bottom bar */}
-      <div className="fixed left-0 right-0 bottom-0 z-[55] px-4 pt-[14px] pb-[26px] bg-paper/96 backdrop-blur-[12px] border-t-[1.5px] border-ink">
-        <EdButton variant="ink" size="lg" href="/checkout" fullWidth className="gap-[10px]">
-          <span className="font-mono text-[16px] font-semibold">₩84,800</span>
-          <span>결제하기</span>
-        </EdButton>
-      </div>
-    </div>
+      </Container>
+    </PageShell>
   );
 }

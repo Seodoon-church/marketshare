@@ -1,160 +1,266 @@
 'use client';
 
 import { useState } from 'react';
-import { EdHeader } from '@/components/redesign/EdHeader';
-import { EdFooter } from '@/components/redesign/EdFooter';
-import { EdBottomTabBar } from '@/components/redesign/EdBottomTabBar';
-import { EdHeading } from '@/components/redesign/EdHeading';
-import { EdButton } from '@/components/redesign/EdButton';
-import { IconChevronLeft, IconHeart, IconCart, IconStar, IconMinus, IconPlus } from '@/components/redesign/icons';
-
-const product = {
-  id: 'dp5',
-  name: '히알루론산 수분 세럼 50ml',
-  mall: '데이지 뷰티',
-  unit: 'A-204',
-  off: '-38%',
-  price: 18900,
-  originalPrice: 49900,
-  rating: '4.9',
-  reviews: '247',
-  sales: '1,892',
-  img: '/images/redesign/dp5.png',
-};
-
-const related = [
-  { id: 'dp6', name: '수분크림 80ml', price: '32,000', img: '/images/redesign/dp6.png' },
-  { id: 'dp1', name: '멀티비타민 60정', price: '24,500', img: '/images/redesign/dp1.png' },
-  { id: 'dp9', name: '약산성 샴푸 500ml', price: '16,900', img: '/images/redesign/dp9.png' },
-];
+import { PageShell, Container } from '@/components/storefront/PageShell';
+import { ProductGrid } from '@/components/storefront/ProductGrid';
+import { Button, QtyStepper, StarRating } from '@/components/storefront/primitives';
+import { IconHeart, IconChevronRight } from '@/components/storefront/icons';
+import { useWishlistStore } from '@/store/wishlist-store';
+import { useCartStore } from '@/store/cart-store';
+import { useCartToast } from '@/store/cart-toast';
+import { formatKRW, calcDiscountRate } from '@/lib/utils/format';
+import { DEMO_PRODUCTS, getProduct, demoToCartItem } from '@/lib/data/storefront-demo';
 
 interface Props {
   productId: string;
 }
 
+type Tab = 'info' | 'review' | 'qna' | 'delivery';
+
+const REVIEWS = [
+  { user: 'kim***', date: '2026.12.02', rating: 5, body: '흡수가 빠르고 끈적임이 없어요. 재구매 의사 있습니다.' },
+  { user: 'lee***', date: '2026.11.28', rating: 5, body: '겨울철 건조함이 확실히 줄었어요. 가격도 특가라 만족.' },
+  { user: 'park**', date: '2026.11.21', rating: 4, body: '향이 조금 강한 편이지만 보습력은 좋습니다.' },
+];
+
+const DIST = [5, 4, 3, 2, 1].map((star) => ({
+  star,
+  pct: star === 5 ? 72 : star === 4 ? 20 : star === 3 ? 5 : star === 2 ? 2 : 1,
+}));
+
 export default function ClientPage({ productId }: Props) {
+  const product = getProduct(productId) ?? DEMO_PRODUCTS[0];
   const [qty, setQty] = useState(1);
+  const [tab, setTab] = useState<Tab>('info');
+  const wished = useWishlistStore((s) => s.ids.includes(product.id));
+  const toggleWish = useWishlistStore((s) => s.toggle);
+  const addItem = useCartStore((s) => s.addItem);
+  const showToast = useCartToast((s) => s.show);
+
   const total = product.price * qty;
-  const totalFormatted = total.toLocaleString('ko-KR');
+  const related = DEMO_PRODUCTS.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
+
+  const addToCart = () => {
+    addItem(demoToCartItem(product, qty));
+    showToast('장바구니에 담았습니다', { label: '장바구니 보기', href: '/cart' });
+  };
+  const buyNow = () => {
+    addItem(demoToCartItem(product, qty));
+    window.location.href = '/cart';
+  };
+
+  const TABS: { key: Tab; label: string }[] = [
+    { key: 'info', label: '상품정보' },
+    { key: 'review', label: `리뷰 ${product.reviewCount}` },
+    { key: 'qna', label: '문의' },
+    { key: 'delivery', label: '배송·교환·반품' },
+  ];
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Desktop Header */}
-      <div className="hidden md:block"><EdHeader /></div>
-
-      {/* Mobile back header */}
-      <div className="md:hidden absolute top-0 left-0 right-0 z-40 pt-[50px] px-4 pb-[10px] flex items-center justify-between">
-        <a href="/" className="w-[38px] h-[38px] bg-paper/92 flex items-center justify-center">
-          <IconChevronLeft size={19} className="text-ink" />
-        </a>
-        <div className="flex gap-[7px]">
-          <button className="w-[38px] h-[38px] bg-paper/92 flex items-center justify-center border-none cursor-pointer">
-            <IconHeart size={18} className="text-ink" />
-          </button>
-          <a href="/cart" className="w-[38px] h-[38px] bg-paper/92 flex items-center justify-center">
-            <IconCart size={18} className="text-ink" />
-          </a>
-        </div>
-      </div>
-
-      {/* Desktop 2-column layout */}
-      <div className="md:max-w-[1280px] md:mx-auto md:px-10 md:pt-10 md:grid md:grid-cols-2 md:gap-12">
-        {/* Hero Image */}
-        <div className="relative w-full aspect-square bg-cream overflow-hidden">
-          <img src={product.img} alt={product.name} className="w-full h-full object-cover" />
-          <span className="absolute left-0 bottom-0 font-mono text-[13px] font-bold text-white bg-sale-red py-[5px] px-[11px]">
-            {product.off} SALE
-          </span>
-        </div>
-
-        {/* Product Info */}
-        <div className="px-5 md:px-0 pt-[18px]">
-          {/* Mall row */}
-          <a href="/malls/daisy-beauty" className="flex items-center gap-[9px] py-3 border-b border-[#E3DACA]">
-            <span className="font-mono text-[11px] font-semibold text-brass border border-[#E3DACA] py-[3px] px-[7px]">{product.unit}</span>
-            <span className="font-serif text-[15px] font-bold text-ink">{product.mall}</span>
-            <span className="text-[11.5px] text-[#A89B86]">입점 점포</span>
-            <span className="ml-auto font-mono text-[11.5px] font-semibold text-brass">점포 방문 →</span>
-          </a>
-
-          <h1 className="font-serif text-[23px] font-bold text-ink leading-[1.4] mt-4">{product.name}</h1>
-
-          <div className="flex items-center gap-1.5 mt-[11px]">
-            <IconStar size={14} className="text-brass" />
-            <span className="font-mono text-[13px] font-semibold text-ink">{product.rating}</span>
-            <span className="text-[12px] text-[#8A7C68]">후기 {product.reviews} · 누적판매 {product.sales}</span>
+    <PageShell currentPath="" mobileBack hideBottomTab>
+      <Container className="pt-6">
+        {/* 2열 */}
+        <div className="flex flex-wrap gap-10 lg:gap-14">
+          <div className="min-w-[300px] flex-1 basis-[340px] lg:max-w-[560px]">
+            <div className="aspect-square overflow-hidden rounded-[10px] bg-paper-3">
+              <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+            </div>
           </div>
 
-          {/* Price */}
-          <div className="flex items-baseline gap-[9px] mt-[18px] pb-[18px] border-b-[1.5px] border-ink">
-            <span className="font-mono text-[22px] font-bold text-sale-red">{product.off}</span>
-            <span className="font-mono text-[30px] font-semibold text-ink tracking-tight">{product.price.toLocaleString('ko-KR')}</span>
-            <span className="font-mono text-[14px] text-[#A89B86] line-through">{product.originalPrice.toLocaleString('ko-KR')}</span>
-          </div>
+          <div className="min-w-[300px] flex-1 basis-[340px]">
+            <a href={`/malls/${product.mallSlug}`} className="inline-flex items-center gap-0.5 text-[14px] font-semibold text-accent-4">
+              {product.store}
+              <IconChevronRight size={14} />
+            </a>
+            <h1 className="mt-2 text-[26px] font-semibold leading-[1.3] tracking-[-0.02em] text-ink-1">
+              {product.name}
+            </h1>
+            <button
+              onClick={() => setTab('review')}
+              className="mt-2 flex items-center gap-2"
+            >
+              <StarRating rating={product.rating} />
+              <span className="text-[13px] text-ink-3 underline underline-offset-2">리뷰 {product.reviewCount}개</span>
+            </button>
 
-          {/* Delivery ledger */}
-          <div className="mt-1">
-            {[
-              { label: '배송', value: '무료배송 · 내일(수) 도착 예정' },
-              { label: '적립', value: <>구매 시 <b className="text-jade">최대 1,495P</b> 적립 (점포 등급별)</> },
-              { label: '혜택', value: '라이브 방송가 추가 5% · 카카오페이 1천원' },
-            ].map((row) => (
-              <div key={String(row.label)} className="flex gap-3 py-[14px] border-b border-[#E3DACA]">
-                <span className="font-mono text-[11px] text-brass w-12 tracking-[.04em]">{row.label}</span>
-                <span className="text-[12.5px] text-[#3A3024] font-medium">{row.value}</span>
+            <div className="my-5 border-t border-paper-4" />
+
+            <div className="text-[14px] text-ink-4 line-through">{formatKRW(product.originalPrice)}</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-[30px] font-bold text-clay-2">
+                {calcDiscountRate(product.originalPrice, product.price)}%
+              </span>
+              <span className="text-[30px] font-bold text-ink-1">{formatKRW(product.price)}</span>
+            </div>
+
+            {/* 정의목록 */}
+            <dl className="mt-6 space-y-3 text-[14px]">
+              <div className="flex">
+                <dt className="w-[72px] shrink-0 text-ink-3">배송</dt>
+                <dd className="text-ink-2">
+                  {product.freeShipping ? '무료배송' : '3,000원 (입점몰 기준 30,000원 이상 무료)'}
+                  <span className="mt-0.5 block text-[13px] text-ink-3">
+                    결제 후 1–2일 내 출고 · {product.store} 직접 발송
+                  </span>
+                </dd>
               </div>
-            ))}
-          </div>
-
-          {/* Desktop Buy Area */}
-          <div className="hidden md:block mt-6">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center border border-ink">
-                <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-[38px] h-[50px] border-none bg-transparent text-ink cursor-pointer flex items-center justify-center">
-                  <IconMinus size={16} />
-                </button>
-                <span className="w-8 text-center font-mono text-[15px] font-semibold text-ink">{qty}</span>
-                <button onClick={() => setQty(qty + 1)} className="w-[38px] h-[50px] border-none bg-transparent text-ink cursor-pointer flex items-center justify-center">
-                  <IconPlus size={16} />
-                </button>
+              <div className="flex">
+                <dt className="w-[72px] shrink-0 text-ink-3">결제</dt>
+                <dd className="text-ink-2">신용카드 · 카카오페이 · 네이버페이 · 토스페이</dd>
               </div>
-              <EdButton variant="outline" size="lg" className="flex-1">장바구니</EdButton>
-              <EdButton variant="ink" size="lg" className="flex-[1.4]">₩{totalFormatted} 구매</EdButton>
+            </dl>
+
+            {/* 수량 */}
+            <div className="mt-6 rounded-[10px] bg-paper-2 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[14px] text-ink-2">수량</span>
+                <QtyStepper value={qty} onChange={setQty} />
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between">
+              <span className="text-[15px] text-ink-3">총 상품금액</span>
+              <span className="text-[26px] font-bold text-accent-4">{formatKRW(total)}</span>
+            </div>
+
+            {/* 버튼행 (데스크톱) */}
+            <div className="mt-5 hidden gap-2 md:flex">
+              <button
+                onClick={() => toggleWish(product.id)}
+                aria-label="찜"
+                className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-lg border border-paper-4"
+                style={{ color: wished ? '#E0302B' : '#666666' }}
+              >
+                <IconHeart size={22} filled={wished} />
+              </button>
+              <Button variant="outline" size="lg" fullWidth onClick={addToCart}>장바구니</Button>
+              <Button variant="primary" size="lg" fullWidth onClick={buyNow}>바로 구매</Button>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Related Products */}
-      <div className="px-5 md:px-10 md:max-w-[1280px] md:mx-auto">
-        <EdHeading level={3} className="mt-7">이 점포의 다른 상품</EdHeading>
-        <div className="flex gap-3 overflow-x-auto -mx-5 md:mx-0 px-5 md:px-0 pt-[15px] pb-4 scrollbar-none md:grid md:grid-cols-4 md:gap-6">
-          {related.map((r) => (
-            <a key={r.id} href={`/products/${r.id}`} className="flex-none w-[122px] md:w-auto md:flex-auto">
-              <div className="relative w-[122px] md:w-full h-[122px] md:h-auto md:aspect-square bg-cream overflow-hidden">
-                <img src={r.img} alt={r.name} className="w-full h-full object-cover" />
-              </div>
-              <div className="text-[12px] text-[#3A3024] font-semibold leading-snug mt-2 line-clamp-2">{r.name}</div>
-              <div className="font-mono text-[13.5px] font-semibold text-ink mt-1">{r.price}</div>
-            </a>
-          ))}
-        </div>
-      </div>
-
-      {/* Mobile Buy Bar */}
-      <div className="md:hidden fixed left-0 right-0 bottom-0 z-[55] px-4 pt-3 pb-[26px] bg-white/96 backdrop-blur-[12px] border-t-[1.5px] border-ink">
-        <div className="flex items-center gap-[11px]">
-          <div className="flex items-center border border-ink">
-            <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-[38px] h-[50px] border-none bg-transparent text-[20px] text-ink cursor-pointer">−</button>
-            <span className="w-8 text-center font-mono text-[15px] font-semibold text-ink">{qty}</span>
-            <button onClick={() => setQty(qty + 1)} className="w-[38px] h-[50px] border-none bg-transparent text-[20px] text-ink cursor-pointer">+</button>
+        {/* sticky 탭 */}
+        <div className="sticky top-[53px] z-30 mt-14 border-b border-paper-4 bg-white md:top-[171px]">
+          <div className="ms-no-scrollbar flex gap-6 overflow-x-auto text-[15px] font-semibold">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`shrink-0 whitespace-nowrap border-b-2 pb-3 pt-3 ${
+                  tab === t.key ? 'border-accent-4 text-accent-4' : 'border-transparent text-ink-3 hover:text-ink-1'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-          <a href="/cart" className="flex-1 h-[54px] border border-ink flex items-center justify-center text-ink text-[14.5px] font-bold">장바구니</a>
-          <button className="flex-[1.4] h-[54px] border-none bg-ink text-paper text-[14.5px] font-bold cursor-pointer">₩{totalFormatted} 구매</button>
         </div>
-      </div>
 
-      <div className="hidden md:block mt-16"><EdFooter /></div>
-    </div>
+        <div className="pt-8">
+          {tab === 'info' && (
+            <div>
+              <div className="overflow-hidden rounded-[10px] bg-paper-3">
+                <img src={product.image} alt="" className="w-full object-cover" />
+              </div>
+              <h3 className="mt-10 border-t border-ink-1 pt-4 text-[18px] font-bold text-ink-1">상품정보 제공고시</h3>
+              <table className="mt-3 w-full border-collapse text-[13px]">
+                <tbody>
+                  {[
+                    ['품명/모델명', product.name],
+                    ['제조국', '대한민국'],
+                    ['판매자', product.store],
+                    ['A/S 책임자', `${product.store} 고객센터`],
+                  ].map(([k, v]) => (
+                    <tr key={k} className="border-b border-paper-4">
+                      <th className="w-[34%] bg-paper-2 px-4 py-3 text-left font-semibold text-ink-2">{k}</th>
+                      <td className="px-4 py-3 text-ink-2">{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'review' && (
+            <div>
+              <div className="flex flex-wrap items-center gap-10 rounded-[10px] bg-paper-2 p-6">
+                <div className="text-center">
+                  <div className="text-[42px] font-bold text-ink-1">{product.rating.toFixed(1)}</div>
+                  <StarRating rating={product.rating} />
+                </div>
+                <div className="min-w-[220px] flex-1 space-y-1.5">
+                  {DIST.map((d) => (
+                    <div key={d.star} className="flex items-center gap-2 text-[12px] text-ink-3">
+                      <span className="w-6">{d.star}점</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper-4">
+                        <div className="h-full bg-accent-4" style={{ width: `${d.pct}%` }} />
+                      </div>
+                      <span className="w-8 text-right">{d.pct}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <ul className="mt-6 divide-y divide-paper-4">
+                {REVIEWS.map((r, i) => (
+                  <li key={i} className="py-5">
+                    <StarRating rating={r.rating} />
+                    <p className="mt-1 text-[12px] text-ink-3">{r.user} · {r.date}</p>
+                    <p className="mt-2 text-[15px] leading-[1.6] text-ink-2">{r.body}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {tab === 'qna' && (
+            <div className="flex flex-col items-center py-16 text-center">
+              <p className="text-[15px] text-ink-2">등록된 문의가 없습니다.</p>
+              <p className="mt-1 text-[13px] text-ink-3">상품에 대해 궁금한 점을 문의해 보세요.</p>
+              <Button variant="outline" size="md" className="mt-5">상품 문의하기</Button>
+            </div>
+          )}
+
+          {tab === 'delivery' && (
+            <table className="w-full border-collapse text-[13px]">
+              <tbody>
+                {[
+                  ['배송 방법', '택배'],
+                  ['배송비', product.freeShipping ? '무료' : '3,000원 (30,000원 이상 무료)'],
+                  ['출고일', '결제 후 1–2일 내 출고'],
+                  ['교환·반품', '수령 후 7일 이내 신청 가능 (단순 변심 시 왕복 배송비 구매자 부담)'],
+                ].map(([k, v]) => (
+                  <tr key={k} className="border-b border-paper-4">
+                    <th className="w-[34%] bg-paper-2 px-4 py-3 text-left font-semibold text-ink-2">{k}</th>
+                    <td className="px-4 py-3 text-ink-2">{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* 함께 보면 좋은 상품 */}
+        {related.length > 0 && (
+          <div className="pt-14">
+            <h2 className="text-[22px] font-bold tracking-[-0.02em] text-ink-1">함께 보면 좋은 상품</h2>
+            <ProductGrid className="mt-6" products={related} density="dense" />
+          </div>
+        )}
+      </Container>
+
+      {/* 모바일 하단 구매바 */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-paper-4 bg-white px-4 py-2.5 md:hidden">
+        <button
+          onClick={() => toggleWish(product.id)}
+          aria-label="찜"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-paper-4"
+          style={{ color: wished ? '#E0302B' : '#666666' }}
+        >
+          <IconHeart size={22} filled={wished} />
+        </button>
+        <Button variant="outline" size="lg" fullWidth onClick={addToCart}>장바구니</Button>
+        <Button variant="primary" size="lg" fullWidth onClick={buyNow}>바로 구매</Button>
+      </div>
+    </PageShell>
   );
 }

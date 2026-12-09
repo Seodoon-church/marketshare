@@ -1,128 +1,172 @@
 'use client';
 
 import { useState } from 'react';
-import { EdHeading } from '@/components/redesign/EdHeading';
-import { EdLabel } from '@/components/redesign/EdLabel';
-import { EdButton } from '@/components/redesign/EdButton';
-import { IconChevronLeft } from '@/components/redesign/icons';
+import { PageShell, Container } from '@/components/storefront/PageShell';
+import { CheckoutSteps } from '@/components/storefront/CheckoutSteps';
+import { Button, Input } from '@/components/storefront/primitives';
+import { useCartStore } from '@/store/cart-store';
+import { formatKRW } from '@/lib/utils/format';
+import { groupByMall, sumTotals } from '@/lib/cart/mall-groups';
 
-const cartItems = [
-  { id: 'dp5', name: 'DP5 세럼 50ml', q: 1, total: '₩18,900', img: '/images/redesign/dp5.png' },
-  { id: 'dp1', name: '멀티비타민 60정', q: 2, total: '₩49,000', img: '/images/redesign/dp1.png' },
-  { id: 'dp9', name: '약산성 샴푸 500ml', q: 1, total: '₩16,900', img: '/images/redesign/dp9.png' },
-];
-
-const payments = [
-  { id: 'kakao', name: '카카오페이', extra: '1,000원 즉시할인', extraColor: 'text-jade' },
-  { id: 'card', name: '신용·체크카드', extra: '', extraColor: '' },
-  { id: 'bank', name: '무통장 입금', extra: '', extraColor: '' },
+const PAY_METHODS = [
+  { id: 'card', label: '신용·체크카드' },
+  { id: 'kakao', label: '카카오페이' },
+  { id: 'naver', label: '네이버페이' },
+  { id: 'toss', label: '토스페이' },
+  { id: 'bank', label: '무통장입금' },
 ];
 
 export default function CheckoutPage() {
-  const [selectedPay, setSelectedPay] = useState('kakao');
+  const items = useCartStore((s) => s.items);
+  const [pay, setPay] = useState('card');
+  const [agree, setAgree] = useState(true);
+
+  const groups = groupByMall(items);
+  const totals = sumTotals(groups);
+
+  // 결제: 실제 구현은 기존 PortOne 흐름 연결
+  //   (processCheckout → PortOne SDK → verifyPayment → paymentWebhook).
+  //   lib/payment/payment-service.ts 참고. 현재는 주문완료로 이동.
+  const placeOrder = () => {
+    if (!agree) return;
+    window.location.href = '/checkout/done';
+  };
+
+  if (items.length === 0) {
+    return (
+      <PageShell mobileBack hideBottomTab>
+        <Container className="pt-8">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-1">주문·결제</h1>
+          <div className="flex flex-col items-center py-24 text-center">
+            <p className="text-[15px] text-ink-2">주문할 상품이 없습니다.</p>
+            <Button variant="primary" size="md" className="mt-5" onClick={() => (window.location.href = '/shop')}>
+              쇼핑하러 가기
+            </Button>
+          </div>
+        </Container>
+      </PageShell>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-paper">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-paper px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-[50px] md:pt-6">
-        <div className="flex items-center gap-3 pb-3 border-b-[1.5px] border-ink">
-          <a href="/cart" className="w-9 h-9 border border-ink flex items-center justify-center">
-            <IconChevronLeft size={18} className="text-ink" />
-          </a>
-          <EdHeading level={2} className="text-[24px]">주문·결제</EdHeading>
+    <PageShell mobileBack hideBottomTab>
+      <Container className="pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-1">주문·결제</h1>
+          <CheckoutSteps current={2} />
         </div>
-      </div>
 
-      <div className="px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-2 pb-32 md:pb-16 md:grid md:grid-cols-[1.2fr_0.8fr] md:gap-12">
-        <div>
-          {/* 배송지 */}
-          <div className="flex items-start justify-between py-[18px] border-b border-[#E3DACA]">
-            <div>
-              <EdLabel className="text-brass">배송지</EdLabel>
-              <div className="text-[14px] font-bold text-ink mt-[7px]">김분양 · 010-1234-5678</div>
-              <div className="text-[12.5px] text-[#6E6253] mt-1 leading-[1.5]">서울 성동구 성수일로 12길 34<br />마켓셰어타워 204호</div>
-            </div>
-            <button className="border border-ink font-mono text-[11px] text-ink py-1.5 px-[11px] bg-transparent cursor-pointer">변경</button>
-          </div>
-
-          {/* 주문 상품 */}
-          <div className="py-[18px]">
-            <EdLabel className="text-brass">주문 상품 {cartItems.length}점</EdLabel>
-            <div className="mt-3">
-              {cartItems.map((c) => (
-                <div key={c.id} className="flex gap-3 items-center py-[9px]">
-                  <div className="w-[50px] h-[50px] bg-cream overflow-hidden flex-none">
-                    <img src={c.img} alt={c.name} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[12.5px] text-[#2A2520] font-semibold truncate">{c.name}</div>
-                    <div className="font-mono text-[10px] text-[#A89B86] mt-[3px]">수량 {c.q}</div>
-                  </div>
-                  <span className="font-mono text-[13.5px] font-semibold text-ink">{c.total}</span>
+        <div className="mt-6 flex flex-wrap gap-8 pb-24 md:pb-0">
+          <div className="min-w-[300px] flex-1 basis-[560px] space-y-8">
+            {/* 배송지 */}
+            <section>
+              <h2 className="text-[16px] font-bold text-ink-1">배송지</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+                <div>
+                  <label className="mb-1 block text-[13px] text-ink-3">받는 분</label>
+                  <Input placeholder="이름" />
                 </div>
-              ))}
-            </div>
+                <div>
+                  <label className="mb-1 block text-[13px] text-ink-3">연락처</label>
+                  <Input placeholder="010-0000-0000" inputMode="tel" />
+                </div>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Input placeholder="우편번호" className="max-w-[160px]" />
+                <Button variant="secondary" size="md">주소 검색</Button>
+              </div>
+              <div className="mt-3 space-y-3">
+                <Input placeholder="기본 주소" />
+                <Input placeholder="상세 주소" />
+              </div>
+            </section>
+
+            {/* 주문 상품 */}
+            <section className="border-t border-paper-4 pt-6">
+              <h2 className="text-[16px] font-bold text-ink-1">주문 상품 {items.length}개</h2>
+              <ul className="mt-3 space-y-3">
+                {items.map((item, i) => {
+                  const sale = item.salePrice ?? item.price;
+                  return (
+                    <li key={i} className="flex items-center gap-3">
+                      <div className="h-[60px] w-[60px] shrink-0 overflow-hidden rounded-md bg-paper-3">
+                        <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 text-[14px] text-ink-2">{item.name}</p>
+                        <p className="text-[12px] text-ink-3">수량 {item.quantity}</p>
+                      </div>
+                      <span className="text-[14px] font-semibold text-ink-1">{formatKRW(sale * item.quantity)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            {/* 결제 수단 */}
+            <section className="border-t border-paper-4 pt-6">
+              <h2 className="text-[16px] font-bold text-ink-1">결제 수단</h2>
+              <div
+                className="mt-3 grid gap-2"
+                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}
+              >
+                {PAY_METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setPay(m.id)}
+                    className={`h-[52px] rounded-lg border text-[14px] font-semibold transition-colors ${
+                      pay === m.id ? 'border-accent-4 bg-accent-1 text-accent-4' : 'border-paper-4 text-ink-2 hover:border-ink-5'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
 
-          {/* 결제 수단 */}
-          <div className="pt-[18px] border-t border-[#E3DACA]">
-            <EdLabel className="text-brass">결제 수단</EdLabel>
-            <div className="mt-3 border-[1.5px] border-ink">
-              {payments.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setSelectedPay(p.id)}
-                  className={`w-full flex items-center gap-[11px] p-[14px] border-b border-[#E3DACA] last:border-b-0 cursor-pointer ${selectedPay === p.id ? 'bg-[#EFEADF]' : 'bg-transparent'}`}
-                >
-                  <div className={`w-[18px] h-[18px] rounded-full border-[1.5px] flex items-center justify-center ${selectedPay === p.id ? 'border-brass' : 'border-[#C9BBA3]'}`}>
-                    {selectedPay === p.id && <div className="w-[9px] h-[9px] rounded-full bg-brass" />}
-                  </div>
-                  <span className={`text-[13.5px] ${selectedPay === p.id ? 'font-bold text-ink' : 'text-[#6E6253]'}`}>{p.name}</span>
-                  {p.extra && <span className={`ml-auto font-mono text-[10.5px] ${p.extraColor}`}>{p.extra}</span>}
-                </button>
-              ))}
+          {/* 요약 */}
+          <aside className="w-full md:sticky md:top-[180px] md:max-w-[380px] md:flex-1 md:self-start">
+            <div className="rounded-[10px] border border-paper-4 p-5">
+              <h2 className="text-[16px] font-bold text-ink-1">결제 금액</h2>
+              <dl className="mt-4 space-y-2.5 text-[14px]">
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">상품 금액</dt>
+                  <dd className="text-ink-2">{formatKRW(totals.productAmount)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">할인 금액</dt>
+                  <dd className="text-clay-2">- {formatKRW(totals.discount)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-3">배송비</dt>
+                  <dd className="text-ink-2">{totals.shipping === 0 ? '무료' : formatKRW(totals.shipping)}</dd>
+                </div>
+              </dl>
+              <div className="mt-4 flex items-baseline justify-between border-t border-paper-4 pt-4">
+                <span className="text-[14px] text-ink-2">최종 결제 금액</span>
+                <span className="text-[24px] font-bold text-accent-4">{formatKRW(totals.total)}</span>
+              </div>
+
+              <label className="mt-4 flex cursor-pointer items-start gap-2 text-[13px] text-ink-3">
+                <input type="checkbox" checked={agree} onChange={() => setAgree((v) => !v)} className="mt-0.5 h-4 w-4 accent-[#1C2F55]" />
+                주문 내용을 확인했으며, 결제에 동의합니다. (필수)
+              </label>
+
+              <Button variant="primary" size="lg" fullWidth className="mt-4 hidden md:flex" disabled={!agree} onClick={placeOrder}>
+                {formatKRW(totals.total)} 결제하기
+              </Button>
             </div>
-          </div>
+          </aside>
         </div>
+      </Container>
 
-        {/* Summary sidebar (desktop) */}
-        <div className="md:sticky md:top-24 md:self-start">
-          <div className="mt-5 md:mt-0 border-t-[1.5px] border-ink pt-4">
-            <div className="flex justify-between py-[7px]">
-              <span className="text-[13px] text-[#6E6253]">상품 금액</span>
-              <span className="font-mono text-[13.5px] text-ink">₩128,700</span>
-            </div>
-            <div className="flex justify-between py-[7px]">
-              <span className="text-[13px] text-[#6E6253]">상품 할인</span>
-              <span className="font-mono text-[13.5px] text-sale-red">-₩43,900</span>
-            </div>
-            <div className="flex justify-between py-[7px]">
-              <span className="text-[13px] text-[#6E6253]">카카오페이 할인</span>
-              <span className="font-mono text-[13.5px] text-sale-red">-₩1,000</span>
-            </div>
-            <div className="flex justify-between py-[7px]">
-              <span className="text-[13px] text-[#6E6253]">배송비</span>
-              <span className="font-mono text-[13.5px] text-jade">무료</span>
-            </div>
-          </div>
-
-          {/* Desktop CTA */}
-          <div className="hidden md:block mt-6">
-            <EdButton variant="ink" size="lg" href="/checkout/done" fullWidth className="gap-[10px] bg-sale-red border-sale-red">
-              <span className="font-mono text-[16px] font-semibold">₩83,800</span>
-              <span>결제하기</span>
-            </EdButton>
-          </div>
-        </div>
+      {/* 모바일 하단 결제바 */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-paper-4 bg-white px-4 py-2.5 md:hidden">
+        <Button variant="primary" size="lg" fullWidth disabled={!agree} onClick={placeOrder}>
+          {formatKRW(totals.total)} 결제하기
+        </Button>
       </div>
-
-      {/* Mobile bottom bar */}
-      <div className="md:hidden fixed left-0 right-0 bottom-0 z-[55] px-4 pt-[14px] pb-[26px] bg-paper/96 backdrop-blur-[12px] border-t-[1.5px] border-ink">
-        <EdButton variant="ink" size="lg" href="/checkout/done" fullWidth className="gap-[10px] bg-sale-red border-sale-red">
-          <span className="font-mono text-[16px] font-semibold">₩83,800</span>
-          <span>결제하기</span>
-        </EdButton>
-      </div>
-    </div>
+    </PageShell>
   );
 }

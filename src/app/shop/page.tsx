@@ -1,112 +1,177 @@
 'use client';
 
-import { useState } from 'react';
-import { EdHeader } from '@/components/redesign/EdHeader';
-import { EdFooter } from '@/components/redesign/EdFooter';
-import { EdBottomTabBar } from '@/components/redesign/EdBottomTabBar';
-import { EdHeading } from '@/components/redesign/EdHeading';
-import { EdChip } from '@/components/redesign/EdChip';
-import { IconSearch, IconCart, IconLive, IconStar } from '@/components/redesign/icons';
+import { useEffect, useMemo, useState } from 'react';
+import { PageShell, Container } from '@/components/storefront/PageShell';
+import { ProductGrid } from '@/components/storefront/ProductGrid';
+import { Breadcrumb, Chip } from '@/components/storefront/primitives';
+import { useWishlistStore } from '@/store/wishlist-store';
+import {
+  DEMO_PRODUCTS,
+  DEMO_MALLS,
+  CATEGORY_LABEL,
+  type DemoCategory,
+} from '@/lib/data/storefront-demo';
 
-const categories = ['전체', '뷰티', '헬스', '패션', '생활', '식품', '디지털'];
+type Cat = DemoCategory | 'all';
+type PriceBand = 'all' | 'u10' | '10-20' | '20-30' | 'o30';
+type Sort = 'recommend' | 'sales' | 'priceAsc' | 'priceDesc' | 'reviews';
 
-const products = [
-  { id: 'dp5', name: 'DP5 세럼 50ml', mall: '데이지 뷰티', unit: 'A-204', off: '-38%', price: '18,900', rating: '4.9', reviews: '247', free: true, img: '/images/redesign/dp5.png' },
-  { id: 'dp1', name: '멀티비타민 60정', mall: '더헬스랩', unit: 'B-117', off: '-25%', price: '24,500', rating: '4.8', reviews: '189', free: false, img: '/images/redesign/dp1.png' },
-  { id: 'dp9', name: '약산성 샴푸 500ml', mall: '모던리빙', unit: 'C-301', off: '-30%', price: '16,900', rating: '4.7', reviews: '312', free: true, img: '/images/redesign/dp9.png' },
-  { id: 'dp12', name: '섬유유연제 1L', mall: '모던리빙', unit: 'C-301', off: '-22%', price: '12,900', rating: '4.6', reviews: '156', free: false, img: '/images/redesign/dp12.png' },
-  { id: 'dp6', name: '수분크림 80ml', mall: '데이지 뷰티', unit: 'A-204', off: '-15%', price: '32,000', rating: '4.9', reviews: '421', free: true, img: '/images/redesign/dp6.png' },
-  { id: 'dp16', name: '콜드브루 원두 200g', mall: '그래놀라하우스', unit: 'A-118', off: '-18%', price: '15,800', rating: '4.8', reviews: '98', free: false, img: '/images/redesign/dp16.png' },
-  { id: 'dp3', name: '프로바이오틱스 30포', mall: '더헬스랩', unit: 'B-117', off: '-20%', price: '28,900', rating: '4.7', reviews: '203', free: true, img: '/images/redesign/dp3.png' },
-  { id: 'dp15', name: '수제 허브티 세트', mall: '그래놀라하우스', unit: 'A-118', off: '-20%', price: '22,000', rating: '4.8', reviews: '167', free: false, img: '/images/redesign/dp15.png' },
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'recommend', label: '추천순' },
+  { key: 'sales', label: '판매많은순' },
+  { key: 'priceAsc', label: '낮은가격순' },
+  { key: 'priceDesc', label: '높은가격순' },
+  { key: 'reviews', label: '리뷰많은순' },
 ];
 
+const PRICE_BANDS: { key: PriceBand; label: string }[] = [
+  { key: 'all', label: '전체' },
+  { key: 'u10', label: '1만원 미만' },
+  { key: '10-20', label: '1만~2만원' },
+  { key: '20-30', label: '2만~3만원' },
+  { key: 'o30', label: '3만원 이상' },
+];
+
+function inBand(price: number, band: PriceBand) {
+  switch (band) {
+    case 'u10': return price < 10000;
+    case '10-20': return price >= 10000 && price < 20000;
+    case '20-30': return price >= 20000 && price < 30000;
+    case 'o30': return price >= 30000;
+    default: return true;
+  }
+}
+
 export default function ShopPage() {
-  const [selectedCat, setSelectedCat] = useState('전체');
+  const [cat, setCat] = useState<Cat>('all');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [highRating, setHighRating] = useState(false);
+  const [band, setBand] = useState<PriceBand>('all');
+  const [mall, setMall] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>('recommend');
+  const wishIds = useWishlistStore((s) => s.ids);
+  const toggleWish = useWishlistStore((s) => s.toggle);
+
+  // ?category= 파라미터 반영 (Static Export — 마운트 후 window에서 읽기)
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('category') as Cat | null;
+    if (c && (c === 'all' || ['beauty', 'health', 'living', 'food'].includes(c))) setCat(c);
+  }, []);
+
+  const results = useMemo(() => {
+    const list = DEMO_PRODUCTS.filter((p) => {
+      if (cat !== 'all' && p.category !== cat) return false;
+      if (freeOnly && !p.freeShipping) return false;
+      if (highRating && p.rating < 4.8) return false;
+      if (!inBand(p.price, band)) return false;
+      if (mall && p.mallSlug !== mall) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      switch (sort) {
+        case 'priceAsc': return a.price - b.price;
+        case 'priceDesc': return b.price - a.price;
+        case 'reviews': return b.reviewCount - a.reviewCount;
+        case 'sales': return b.reviewCount - a.reviewCount;
+        default: return b.rating - a.rating;
+      }
+    });
+  }, [cat, freeOnly, highRating, band, mall, sort]);
+
+  const title = cat === 'all' ? '베스트' : CATEGORY_LABEL[cat];
+
+  const FilterGroup = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <div className="pb-5">
+      <h3 className="border-b border-ink-1 pb-2 text-[14px] font-bold text-ink-1">{label}</h3>
+      <div className="mt-3 space-y-2.5">{children}</div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-paper">
-      {/* Mobile Shop Header */}
-      <div className="md:hidden sticky top-0 z-40 bg-paper px-[18px] pt-[50px]">
-        <div className="flex items-center justify-between pb-[10px]">
-          <EdHeading level={2} className="text-[25px]">상품 매대</EdHeading>
-          <div className="flex items-center gap-4">
-            <a href="/search" className="flex"><IconSearch size={19} className="text-ink" /></a>
-            <a href="/cart" className="flex"><IconCart size={19} className="text-ink" /></a>
-            <a href="/live" className="flex"><IconLive size={19} className="text-ink" /></a>
+    <PageShell currentPath="/shop" showMobileCategories bottomTab="category">
+      <Container className="pt-6">
+        <Breadcrumb items={[{ label: '홈', href: '/' }, { label: title }]} />
+        <h1 className="mt-2 text-[30px] font-bold tracking-[-0.03em] text-ink-1">{title}</h1>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(['all', 'beauty', 'health', 'living', 'food'] as Cat[]).map((c) => (
+            <Chip key={c} active={cat === c} onClick={() => setCat(c)}>
+              {CATEGORY_LABEL[c]}
+            </Chip>
+          ))}
+        </div>
+
+        <div className="mt-8 flex gap-10">
+          {/* 좌측 필터 (데스크톱) */}
+          <aside className="hidden w-[200px] shrink-0 md:block">
+            <FilterGroup label="혜택·배송">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                <input type="checkbox" checked={freeOnly} onChange={() => setFreeOnly((v) => !v)} className="h-4 w-4 accent-[#1C2F55]" />
+                무료배송
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                <input type="checkbox" checked={highRating} onChange={() => setHighRating((v) => !v)} className="h-4 w-4 accent-[#1C2F55]" />
+                평점 4.8 이상
+              </label>
+            </FilterGroup>
+            <FilterGroup label="가격">
+              {PRICE_BANDS.map((b) => (
+                <label key={b.key} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                  <input type="radio" name="priceBand" checked={band === b.key} onChange={() => setBand(b.key)} className="h-4 w-4 accent-[#1C2F55]" />
+                  {b.label}
+                </label>
+              ))}
+            </FilterGroup>
+            <FilterGroup label="입점몰">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                <input type="radio" name="mall" checked={mall === null} onChange={() => setMall(null)} className="h-4 w-4 accent-[#1C2F55]" />
+                전체
+              </label>
+              {DEMO_MALLS.map((m) => (
+                <label key={m.slug} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                  <input type="radio" name="mall" checked={mall === m.slug} onChange={() => setMall(m.slug)} className="h-4 w-4 accent-[#1C2F55]" />
+                  {m.name}
+                </label>
+              ))}
+            </FilterGroup>
+          </aside>
+
+          {/* 결과 */}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between border-b border-paper-4 pb-3">
+              <span className="text-[14px] text-ink-3">
+                상품 <strong className="text-ink-1">{results.length}</strong>개
+              </span>
+              <div className="ms-no-scrollbar flex items-center gap-3 overflow-x-auto text-[13px]">
+                {SORTS.map((s) => (
+                  <button
+                    key={s.key}
+                    onClick={() => setSort(s.key)}
+                    className={`shrink-0 whitespace-nowrap ${sort === s.key ? 'font-bold text-ink-1' : 'text-ink-3 hover:text-ink-1'}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {results.length > 0 ? (
+              <ProductGrid
+                className="mt-6"
+                products={results}
+                density="dense"
+                wishedIds={new Set(wishIds)}
+                onToggleWish={toggleWish}
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center py-24 text-center">
+                <p className="text-[15px] text-ink-2">조건에 맞는 상품이 없습니다.</p>
+                <p className="mt-1 text-[13px] text-ink-3">필터를 해제하거나 다른 카테고리를 선택하세요.</p>
+              </div>
+            )}
           </div>
         </div>
-        {/* Search bar */}
-        <a href="/search" className="flex items-center gap-[9px] py-[11px] border-t-[1.5px] border-ink border-b border-[#E3DACA]">
-          <IconSearch size={16} className="text-[#A89B86]" />
-          <span className="text-[14px] text-[#A89B86]">상품·점포 검색</span>
-        </a>
-        {/* Category chips */}
-        <div className="flex gap-2 overflow-x-auto -mx-[18px] px-[18px] py-3 scrollbar-none">
-          {categories.map((cat) => (
-            <EdChip key={cat} selected={selectedCat === cat} onClick={() => setSelectedCat(cat)}>
-              {cat}
-            </EdChip>
-          ))}
-        </div>
-      </div>
-
-      {/* Desktop Header */}
-      <div className="hidden md:block">
-        <EdHeader currentPath="/shop" />
-      </div>
-
-      {/* Desktop title area */}
-      <div className="hidden md:block max-w-[1280px] mx-auto px-10 pt-10">
-        <EdHeading level={1} className="text-[36px]">상품 매대</EdHeading>
-        <div className="flex gap-2 mt-4">
-          {categories.map((cat) => (
-            <EdChip key={cat} selected={selectedCat === cat} onClick={() => setSelectedCat(cat)}>
-              {cat}
-            </EdChip>
-          ))}
-        </div>
-      </div>
-
-      {/* Result meta */}
-      <div className="px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-[14px] flex items-baseline justify-between">
-        <span className="font-mono text-[11px] text-brass tracking-[.06em]">
-          <b className="text-ink">{selectedCat}</b> · 실시간 베스트
-        </span>
-        <span className="text-[12px] text-[#8A7C68] font-semibold">인기순 ↓</span>
-      </div>
-
-      {/* Product Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-[16px_13px] md:gap-6 px-[18px] md:px-10 md:max-w-[1280px] md:mx-auto pt-4 pb-24 md:pb-16">
-        {products.map((p) => (
-          <a key={p.id} href={`/products/${p.id}`} className="block group">
-            <div className="relative w-full aspect-square bg-cream overflow-hidden">
-              <img src={p.img} alt={p.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-              <span className="absolute left-0 top-0 font-mono text-[12px] font-bold text-white bg-sale-red py-1 px-[9px]">{p.off}</span>
-              <span className="absolute right-[9px] bottom-[9px] w-[34px] h-[34px] bg-white/92 flex items-center justify-center">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A1815" strokeWidth="1.7"><path d="M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0" /></svg>
-              </span>
-            </div>
-            <div className="font-mono text-[10px] text-brass mt-[10px] tracking-[.04em]">{p.unit} · {p.mall}</div>
-            <div className="text-[13.5px] text-[#2A2520] font-semibold leading-[1.4] mt-1 line-clamp-2">{p.name}</div>
-            <div className="flex items-baseline gap-1.5 mt-1.5">
-              <span className="font-mono text-[12px] font-bold text-sale-red">{p.off}</span>
-              <span className="font-mono text-[17px] font-semibold text-ink">{p.price}</span>
-            </div>
-            <div className="flex items-center gap-1 mt-1.5">
-              <IconStar size={12} className="text-brass" />
-              <span className="text-[11.5px] font-bold text-[#6E6253]">{p.rating}</span>
-              <span className="text-[11px] text-[#A89B86]">({p.reviews})</span>
-              {p.free && (
-                <span className="font-mono text-[9.5px] font-semibold text-jade border border-[#BFD6C9] py-[2px] px-1.5 ml-auto tracking-[.03em]">무료배송</span>
-              )}
-            </div>
-          </a>
-        ))}
-      </div>
-
-      <div className="hidden md:block"><EdFooter /></div>
-      <EdBottomTabBar activeTab="shop" />
-    </div>
+      </Container>
+    </PageShell>
   );
 }

@@ -17,7 +17,7 @@
   /* Surface */
   --color-surface: #F9FAFB;
 
-  /* Editorial Design Tokens */
+  /* Editorial Design Tokens (legacy — admin/미이관 화면 유지, 전체 이관 후 제거) */
   --color-paper: #F6F3EC;
   --color-cream: #EDE8DD;
   --color-ink: #1A1815;
@@ -27,10 +27,49 @@
   --color-sale-red: #C53A22;
   --color-hairline: rgba(26, 24, 21, 0.12);
 
+  /* ============================================
+     Commerce v2 Tokens — 백화점형 남색 (리디자인)
+     ============================================ */
+  /* Paper / Surface */
+  --color-paper-1: #FFFFFF;  /* 카드/페이지 배경 */
+  --color-paper-2: #F6F6F6;  /* 섹션 밴드/보조 배경 */
+  --color-paper-3: #EFEFEF;  /* 이미지 바탕/구분 */
+  --color-paper-4: #E4E4E4;  /* 헤어라인 보더 (border-hair) */
+
+  /* Ink / Text */
+  --color-ink-1: #111111;  /* 본문 강조 */
+  --color-ink-2: #333333;  /* 본문 */
+  --color-ink-3: #666666;  /* 보조 */
+  --color-ink-4: #999999;  /* 흐림(취소선 등) */
+  --color-ink-5: #CCCCCC;  /* 강한 보더(스테퍼 등) */
+
+  /* Accent (남색 포인트) */
+  --color-accent-1: #E6EAF2;  /* tint */
+  --color-accent-2: #9DABC6;
+  --color-accent-3: #34507F;
+  --color-accent-4: #1C2F55;  /* 포인트 메인 */
+  --color-accent-5: #111D36;  /* hover/press */
+
+  /* Clay (할인율·위험) */
+  --color-clay-2: #E0302B;
+  --color-clay-tint: #FDE8E7;
+  --color-clay-press: #B3221E;
+
+  /* Sand (별점) */
+  --color-sand-2: #F2B01E;
+  --color-sand-text: #9A6A00;
+  --color-sand-tint: #F6F0E6;
+
+  /* 라이브 밴드 내 할인가 */
+  --color-live-sale: #FF8A80;
+
   /* Font */
   --font-sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: 'Gowun Batang', serif;
   --font-mono: 'IBM Plex Mono', monospace;
+
+  /* Motion (Commerce v2) */
+  --ease-ms: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 /* Platform Defaults (overridden by ThemeProvider on mall pages) */
@@ -48,6 +87,52 @@ html {
 body {
   line-height: 1.6;
   min-height: 100vh;
+  word-break: keep-all;
+}
+
+/* ============================================
+   Commerce v2 — 유틸 (백화점형 리디자인)
+   ============================================ */
+/* 떠 있는 요소(토스트)만 그림자 사용. v2는 기본적으로 그림자 없음. */
+.ms-shadow-float {
+  box-shadow: 0 1px 1px rgba(23, 26, 24, 0.05), 0 4px 12px -6px rgba(23, 26, 24, 0.16);
+}
+
+/* 상품명 2줄 말줄임 */
+.ms-line-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 가로 스크롤 영역 스크롤바 숨김 (모바일 카테고리 행 등) */
+.ms-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ms-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 배너 자동 넘김 트랙 */
+@keyframes msToastIn {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.animate-ms-toast {
+  animation: msToastIn 0.18s var(--ease-ms) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Custom Scrollbar */

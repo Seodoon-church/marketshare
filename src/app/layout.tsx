@@ -3,6 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ChatWidget } from '@/components/chat/ChatWidget';
+import { CartToast } from '@/components/storefront/CartToast';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://marketshare.kr'),
@@ -62,6 +63,7 @@ export default function RootLayout({
         <AuthProvider>
           <ToastProvider>
             {children}
+            <CartToast />
             <ChatWidget />
           </ToastProvider>
         </AuthProvider>

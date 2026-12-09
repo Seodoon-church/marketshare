@@ -5,6 +5,11 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
+import {
+  broadcastUnitPrice,
+  lineBroadcastCommission,
+  computeSettlementFinancials,
+} from "./broadcastSplit";
 
 const db = admin.firestore();
 
@@ -231,33 +236,25 @@ export const processCheckout = onCall<CheckoutRequest>(
             );
           }
 
-          // MCN 방송 설정 스냅샷 + 방송 특가 적용
+          // MCN 방송 설정 스냅샷 + 방송 특가 적용 (broadcastSplit 순수 로직 재사용)
           const sourceType = (productData.sourceType as string) || "own";
           const sourceMallId = (productData.sourceMallId as string) || null;
-          const broadcastEnabled = productData.broadcastEnabled === true;
           const broadcastRate = (productData.broadcastCommissionRate as number) || 0;
-          const broadcastSpecialPrice = productData.broadcastSpecialPrice;
 
-          let isBroadcastPrice = false;
-          if (
-            liveSessionId &&
-            broadcastEnabled &&
-            broadcastSpecialPrice != null &&
-            (broadcastSpecialPrice as number) > 0
-          ) {
-            unitPrice = broadcastSpecialPrice as number;
-            isBroadcastPrice = true;
-          }
+          const priced = broadcastUnitPrice(unitPrice, !!liveSessionId, {
+            broadcastEnabled: productData.broadcastEnabled === true,
+            broadcastSpecialPrice: productData.broadcastSpecialPrice as number | null | undefined,
+          });
+          unitPrice = priced.unitPrice;
 
           const lineTotal = unitPrice * item.quantity;
           subtotal += lineTotal;
 
           // own(셀럽 자기상품) vs headquarters(본사상품) 매출 분리 + 방송 수수료
-          let lineBroadcastCommission = 0;
+          const lineBc = lineBroadcastCommission(sourceType, lineTotal, broadcastRate);
           if (sourceType === "headquarters") {
             parentProductRevenue += lineTotal;
-            lineBroadcastCommission = Math.round(lineTotal * (broadcastRate / 100));
-            broadcastCommission += lineBroadcastCommission;
+            broadcastCommission += lineBc;
           } else {
             ownProductRevenue += lineTotal;
           }
@@ -273,8 +270,8 @@ export const processCheckout = onCall<CheckoutRequest>(
             sourceType,
             sourceMallId,
             broadcastCommissionRate: sourceType === "headquarters" ? broadcastRate : 0,
-            lineBroadcastCommission,
-            isBroadcastPrice,
+            lineBroadcastCommission: lineBc,
+            isBroadcastPrice: priced.isBroadcastPrice,
           });
 
           // 재고 차감
@@ -560,24 +557,15 @@ export const processCheckout = onCall<CheckoutRequest>(
         const referralCommissionRate =
           (mallData.referralCommissionRate as number) || 0;
 
-        let commission: number;
-        let referralCommission: number;
-        let settlementAmount: number;
-
-        if (isCelebMall) {
-          // MCN 셀럽몰: 본사 수수료는 셀럽 자기상품에만 부과(셀럽→본사).
-          // 본사상품 매출은 본사 몫이며, 셀럽은 방송 수수료(broadcastCommission)만 수취.
-          commission = Math.round(ownProductRevenue * (commissionRate / 100));
-          referralCommission = 0;
-          settlementAmount = ownProductRevenue - commission + broadcastCommission;
-        } else {
-          // 일반 몰: 기존 로직 유지
-          commission = Math.round(subtotal * (commissionRate / 100));
-          referralCommission = Math.round(
-            subtotal * (referralCommissionRate / 100)
-          );
-          settlementAmount = subtotal - commission - referralCommission;
-        }
+        const { commission, referralCommission, settlementAmount } =
+          computeSettlementFinancials({
+            isCelebMall,
+            subtotal,
+            ownProductRevenue,
+            broadcastCommission,
+            commissionRate,
+            referralCommissionRate,
+          });
 
         // ---- (k) 주문 문서 생성 ----
         const orderId = db.collection("orders_global").doc().id;

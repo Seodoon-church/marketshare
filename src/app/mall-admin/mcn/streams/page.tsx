@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardTitle } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FullPageLoader } from '@/components/ui/LoadingSpinner';
@@ -9,9 +9,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import {
   VideoCameraIcon,
   EyeIcon,
-  ShoppingCartIcon,
   ClockIcon,
-  SignalIcon,
 } from '@heroicons/react/24/outline';
 import { formatKRW, formatDateTime } from '@/lib/utils/format';
 import { useAuth } from '@/lib/hooks/useAuth';
@@ -129,9 +127,14 @@ export default function MCNStreamsPage() {
           <h1 className="text-2xl font-bold text-gray-900">셀럽 방송 현황</h1>
           <p className="mt-1 text-sm text-gray-500">소속 셀럽들의 라이브 방송을 관리합니다.</p>
         </div>
-        <Button href="/mall-admin/mcn" variant="outline" size="md">
-          MCN 대시보드
-        </Button>
+        <div className="flex gap-2">
+          <Button href="/mall-admin/mcn/products" variant="outline" size="md">
+            방송상품 관리
+          </Button>
+          <Button href="/mall-admin/mcn" variant="outline" size="md">
+            MCN 대시보드
+          </Button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -227,6 +230,9 @@ export default function MCNStreamsPage() {
                   </span>
                   {session.totalOrders > 0 && (
                     <p className="text-xs text-gray-400">{session.totalOrders}건</p>
+                  )}
+                  {(session.parentProductRevenue ?? 0) > 0 && (
+                    <p className="text-xs text-blue-500">본사 {formatKRW(session.parentProductRevenue ?? 0)}</p>
                   )}
                 </div>
 

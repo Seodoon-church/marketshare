@@ -273,6 +273,11 @@ export interface Order {
   referralCommission: number;
   settlementAmount: number;
   isSettled: boolean;
+  // === MCN 라이브 방송 수수료 ===
+  liveSessionId?: string | null;         // 방송 중 구매로 생성된 주문의 세션 참조
+  ownProductRevenue?: number;            // 셀럽 자기 상품 매출 합
+  parentProductRevenue?: number;         // 본사 상품 매출 합
+  broadcastCommission?: number;          // 셀럽에게 지급할 방송 수수료 합(본사→셀럽)
   pointsEarned: number;
   pointsUsed: number;
   couponCode: string | null;
@@ -298,6 +303,10 @@ export interface OrderItem {
   supplierId: string | null;
   sourceType?: 'own' | 'headquarters' | 'franchisee' | 'supplier';
   sourceMallId?: string | null;
+  // === MCN 라이브 방송 (주문 시점 스냅샷) ===
+  broadcastCommissionRate?: number;      // 본사상품 품목에 적용된 셀럽 수수료율 %
+  lineBroadcastCommission?: number;      // 이 품목의 셀럽 지급 수수료액
+  isBroadcastPrice?: boolean;            // 방송 특가가 적용됐는지
 }
 
 export interface PaymentInfo {
@@ -478,6 +487,7 @@ export interface Settlement {
   totalSales: number;
   totalCommission: number;
   totalReferralCommission: number;
+  totalBroadcastCommission?: number;     // MCN 셀럽 방송 수수료 합
   totalSettlement: number;
   orderCount: number;
   orderIds: string[];

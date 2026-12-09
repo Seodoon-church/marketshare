@@ -31,6 +31,7 @@ interface CheckoutRequest {
   couponCode?: string;
   pointsToUse?: number;
   mallId: string;
+  liveSessionId?: string; // 방송 중 구매로 생성된 주문의 라이브 세션 참조
 }
 
 interface CheckoutResponse {
@@ -78,8 +79,11 @@ export const processCheckout = onCall<CheckoutRequest>(
     }
 
     const userId = request.auth.uid;
-    const { items, shippingAddress, paymentMethod, couponCode, pointsToUse, mallId } =
+    const { items, shippingAddress, paymentMethod, couponCode, pointsToUse, mallId, liveSessionId } =
       request.data;
+
+    // 라이브 세션 매출 집계용 (트랜잭션 완료 후 비동기 반영)
+    let sessionAgg: { own: number; parent: number } | null = null;
 
     // 입력값 기본 검증
     if (!items || items.length === 0) {
@@ -138,6 +142,11 @@ export const processCheckout = onCall<CheckoutRequest>(
         );
 
         let subtotal = 0;
+        // MCN 양방향 수수료 집계
+        const isCelebMall = !!mallData.parentMallId;
+        let ownProductRevenue = 0;
+        let parentProductRevenue = 0;
+        let broadcastCommission = 0;
         const orderItems: Array<{
           productId: string;
           name: string;
@@ -146,6 +155,11 @@ export const processCheckout = onCall<CheckoutRequest>(
           options: Record<string, string>;
           imageUrl: string;
           supplierId: string | null;
+          sourceType: string;
+          sourceMallId: string | null;
+          broadcastCommissionRate: number;
+          lineBroadcastCommission: number;
+          isBroadcastPrice: boolean;
         }> = [];
 
         for (let i = 0; i < items.length; i++) {
@@ -217,7 +231,36 @@ export const processCheckout = onCall<CheckoutRequest>(
             );
           }
 
-          subtotal += unitPrice * item.quantity;
+          // MCN 방송 설정 스냅샷 + 방송 특가 적용
+          const sourceType = (productData.sourceType as string) || "own";
+          const sourceMallId = (productData.sourceMallId as string) || null;
+          const broadcastEnabled = productData.broadcastEnabled === true;
+          const broadcastRate = (productData.broadcastCommissionRate as number) || 0;
+          const broadcastSpecialPrice = productData.broadcastSpecialPrice;
+
+          let isBroadcastPrice = false;
+          if (
+            liveSessionId &&
+            broadcastEnabled &&
+            broadcastSpecialPrice != null &&
+            (broadcastSpecialPrice as number) > 0
+          ) {
+            unitPrice = broadcastSpecialPrice as number;
+            isBroadcastPrice = true;
+          }
+
+          const lineTotal = unitPrice * item.quantity;
+          subtotal += lineTotal;
+
+          // own(셀럽 자기상품) vs headquarters(본사상품) 매출 분리 + 방송 수수료
+          let lineBroadcastCommission = 0;
+          if (sourceType === "headquarters") {
+            parentProductRevenue += lineTotal;
+            lineBroadcastCommission = Math.round(lineTotal * (broadcastRate / 100));
+            broadcastCommission += lineBroadcastCommission;
+          } else {
+            ownProductRevenue += lineTotal;
+          }
 
           orderItems.push({
             productId: item.productId,
@@ -227,6 +270,11 @@ export const processCheckout = onCall<CheckoutRequest>(
             options: item.options || {},
             imageUrl: productData.thumbnailUrl || (productData.images?.[0]?.url as string) || "",
             supplierId: (productData.supplierId as string) || null,
+            sourceType,
+            sourceMallId,
+            broadcastCommissionRate: sourceType === "headquarters" ? broadcastRate : 0,
+            lineBroadcastCommission,
+            isBroadcastPrice,
           });
 
           // 재고 차감
@@ -509,14 +557,27 @@ export const processCheckout = onCall<CheckoutRequest>(
           (mallData.commissionRate as number) ??
           PLAN_COMMISSION_RATES[plan] ??
           PLAN_COMMISSION_RATES["free"];
-        const commission = Math.round(subtotal * (commissionRate / 100));
-
         const referralCommissionRate =
           (mallData.referralCommissionRate as number) || 0;
-        const referralCommission = Math.round(
-          subtotal * (referralCommissionRate / 100)
-        );
-        const settlementAmount = subtotal - commission - referralCommission;
+
+        let commission: number;
+        let referralCommission: number;
+        let settlementAmount: number;
+
+        if (isCelebMall) {
+          // MCN 셀럽몰: 본사 수수료는 셀럽 자기상품에만 부과(셀럽→본사).
+          // 본사상품 매출은 본사 몫이며, 셀럽은 방송 수수료(broadcastCommission)만 수취.
+          commission = Math.round(ownProductRevenue * (commissionRate / 100));
+          referralCommission = 0;
+          settlementAmount = ownProductRevenue - commission + broadcastCommission;
+        } else {
+          // 일반 몰: 기존 로직 유지
+          commission = Math.round(subtotal * (commissionRate / 100));
+          referralCommission = Math.round(
+            subtotal * (referralCommissionRate / 100)
+          );
+          settlementAmount = subtotal - commission - referralCommission;
+        }
 
         // ---- (k) 주문 문서 생성 ----
         const orderId = db.collection("orders_global").doc().id;
@@ -555,6 +616,11 @@ export const processCheckout = onCall<CheckoutRequest>(
           referralCommissionRate,
           settlementAmount,
           isSettled: false,
+          // MCN 라이브 방송 수수료
+          liveSessionId: liveSessionId || null,
+          ownProductRevenue,
+          parentProductRevenue,
+          broadcastCommission,
           pointsEarned: 0,
           cancelReason: null,
           refundAmount: null,
@@ -659,6 +725,8 @@ export const processCheckout = onCall<CheckoutRequest>(
           });
         }
 
+        sessionAgg = { own: ownProductRevenue, parent: parentProductRevenue };
+
         return {
           orderId,
           merchantUid,
@@ -671,6 +739,26 @@ export const processCheckout = onCall<CheckoutRequest>(
           },
         };
       });
+
+      // 라이브 세션 매출 집계 (세션 존재 시에만, 트랜잭션 외 비동기)
+      const agg = sessionAgg as { own: number; parent: number } | null;
+      if (liveSessionId && agg) {
+        try {
+          const sessionRef = db.doc(`live_sessions/${liveSessionId}`);
+          const sessionSnap = await sessionRef.get();
+          if (sessionSnap.exists) {
+            await sessionRef.update({
+              totalOrders: admin.firestore.FieldValue.increment(1),
+              totalRevenue: admin.firestore.FieldValue.increment(result.totalAmount),
+              ownProductRevenue: admin.firestore.FieldValue.increment(agg.own),
+              parentProductRevenue: admin.firestore.FieldValue.increment(agg.parent),
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+        } catch (sessionError) {
+          logger.error("[라이브 세션 매출 집계 실패]", sessionError);
+        }
+      }
 
       logger.info(
         `[체크아웃 완료] userId: ${userId}, orderId: ${result.orderId}, ` +

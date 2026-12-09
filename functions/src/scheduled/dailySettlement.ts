@@ -79,6 +79,7 @@ export const dailySettlement = onSchedule(
         const commissionRate = (mallData.commissionRate as number) || 0;
         const referralCommissionRate =
           (mallData.referralCommissionRate as number) || 0;
+        const isCelebMall = !!mallData.parentMallId; // MCN 셀럽몰 여부
 
         // 중복 정산 방지: 이미 해당 일자의 정산이 존재하면 스킵
         const settlementId = `${mallId}_${yesterday.toISOString().split("T")[0]}`;
@@ -114,6 +115,8 @@ export const dailySettlement = onSchedule(
         let totalSales = 0;
         let totalCommission = 0;
         let totalReferralCommission = 0;
+        let totalBroadcastCommission = 0;
+        let totalOrderSettlement = 0; // 주문별 settlementAmount 합(셀럽몰 정산 보정용)
         let totalPgFees = 0;
         const orderIds: string[] = [];
         const orderCommissionUpdates: Array<{
@@ -147,6 +150,10 @@ export const dailySettlement = onSchedule(
           totalCommission += orderCommission;
           totalReferralCommission += orderReferralCommission;
           totalPgFees += orderPgFee;
+          totalBroadcastCommission += (orderData.broadcastCommission as number) || 0;
+          totalOrderSettlement +=
+            (orderData.settlementAmount as number) ??
+            (orderAmount - orderCommission - orderReferralCommission);
 
           // 주문에 수수료가 기록되지 않은 경우, 나중에 일괄 업데이트할 목록에 추가
           if (orderData.commission === undefined) {
@@ -159,8 +166,11 @@ export const dailySettlement = onSchedule(
           }
         }
 
-        const totalSettlement =
-          totalSales - totalCommission - totalReferralCommission - totalPgFees;
+        // 셀럽몰: 주문별 settlementAmount(본사상품 몫 제외, 방송수수료 포함) 합에서 PG수수료만 차감.
+        // 일반몰: 기존 공식 유지.
+        const totalSettlement = isCelebMall
+          ? totalOrderSettlement - totalPgFees
+          : totalSales - totalCommission - totalReferralCommission - totalPgFees;
 
         // 4. 정산 레코드 생성
         await settlementRef.set({
@@ -174,6 +184,7 @@ export const dailySettlement = onSchedule(
           totalSales: totalSales,
           totalCommission: totalCommission,
           totalReferralCommission: totalReferralCommission,
+          totalBroadcastCommission: totalBroadcastCommission,
           totalPgFees: totalPgFees,
           totalSettlement: totalSettlement,
           orderCount: validOrders.length,

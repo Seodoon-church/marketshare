@@ -52,9 +52,37 @@ export const onSettlementComplete = onDocumentUpdated(
       const totalSales = (afterData.totalSales as number) || 0;
       const orderCount = (afterData.orderCount as number) || 0;
       const platformCommission = (afterData.totalCommission as number) || 0;
+      const broadcastCommission =
+        (afterData.totalBroadcastCommission as number) || 0;
       const pgFees = Math.round(totalSales * 0.033);
       const netAmount = totalSales - platformCommission - pgFees;
       const now = admin.firestore.FieldValue.serverTimestamp();
+
+      // 주문별 상세(orderBreakdown) 채우기 — settlements.orderIds 기준
+      const orderIds = (afterData.orderIds as string[]) || [];
+      const BREAKDOWN_LIMIT = 100;
+      const breakdownIds = orderIds.slice(0, BREAKDOWN_LIMIT);
+      const breakdownResults = await Promise.all(
+        breakdownIds.map(async (oid) => {
+          const od = await db.doc(`malls/${mallId}/orders/${oid}`).get();
+          if (!od.exists) return null;
+          const o = od.data()!;
+          return {
+            orderId: oid,
+            orderNumber: (o.orderNumber as string) || "",
+            totalAmount: (o.totalAmount as number) || 0,
+            commission: (o.commission as number) || 0,
+            broadcastCommission: (o.broadcastCommission as number) || 0,
+            settlementAmount: (o.settlementAmount as number) || 0,
+          };
+        })
+      );
+      const orderBreakdown = breakdownResults.filter((x) => x !== null);
+      if (orderIds.length > BREAKDOWN_LIMIT) {
+        logger.info(
+          `[정산 보고서] orderBreakdown ${BREAKDOWN_LIMIT}/${orderIds.length}건으로 제한됨`
+        );
+      }
 
       // 1. 정산 보고서(settlement_reports) 문서 생성
       const reportRef = db.collection("settlement_reports").doc();
@@ -66,9 +94,10 @@ export const onSettlementComplete = onDocumentUpdated(
           totalSales: totalSales,
           totalOrders: orderCount,
           platformCommission: platformCommission,
+          broadcastCommission: broadcastCommission,
           pgFees: pgFees,
           netAmount: netAmount,
-          orderBreakdown: [],
+          orderBreakdown: orderBreakdown,
         },
         generatedAt: now,
       });

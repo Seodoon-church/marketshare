@@ -97,6 +97,32 @@ export default function MCNDashboardPage() {
     return mall?.childMallIds?.length ?? mallIds.size;
   }, [sessions, mall]);
 
+  // 본사 상품 매출(셀럽 방송 통한) 합 — 셀럽 수수료 지급 기반
+  const parentProductRevenue = useMemo(
+    () => sessions.reduce((sum, s) => sum + (s.parentProductRevenue ?? 0), 0),
+    [sessions]
+  );
+
+  // 셀럽(몰)별 집계
+  const celebAggregates = useMemo(() => {
+    const map = new Map<
+      string,
+      { mallId: string; mallName: string; host: string; count: number; revenue: number; parent: number; own: number }
+    >();
+    for (const s of sessions) {
+      let g = map.get(s.mallId);
+      if (!g) {
+        g = { mallId: s.mallId, mallName: s.mallName, host: s.hostName, count: 0, revenue: 0, parent: 0, own: 0 };
+        map.set(s.mallId, g);
+      }
+      g.count++;
+      g.revenue += s.totalRevenue ?? 0;
+      g.parent += s.parentProductRevenue ?? 0;
+      g.own += s.ownProductRevenue ?? 0;
+    }
+    return [...map.values()].sort((a, b) => b.revenue - a.revenue);
+  }, [sessions]);
+
   // Show loading while auth is resolving
   if (authLoading || (!isMallOwner && !authLoading)) {
     return <FullPageLoader message="로딩 중..." />;
@@ -149,7 +175,7 @@ export default function MCNDashboardPage() {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MiniStat
           label="방송중"
           value={`${liveSessions.length}개`}
@@ -170,13 +196,22 @@ export default function MCNDashboardPage() {
           value={formatKRW(monthlyRevenue)}
           icon={<CurrencyDollarIcon className="h-4 w-4" />}
         />
+        <MiniStat
+          label="본사상품 매출"
+          value={formatKRW(parentProductRevenue)}
+          icon={<ShoppingCartIcon className="h-4 w-4 text-blue-500" />}
+        />
       </div>
 
       {/* Quick Actions */}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button href="/mall-admin/mcn/streams" variant="outline" size="md">
           <VideoCameraIcon className="h-4 w-4" />
           전체 방송 관리
+        </Button>
+        <Button href="/mall-admin/mcn/products" variant="outline" size="md">
+          <ShoppingCartIcon className="h-4 w-4" />
+          방송상품 관리
         </Button>
       </div>
 
@@ -272,6 +307,45 @@ export default function MCNDashboardPage() {
             ))
           )}
         </div>
+      </Card>
+
+      {/* 셀럽별 집계 */}
+      <Card padding="none">
+        <div className="flex items-center gap-2 p-5 pb-0">
+          <UsersIcon className="h-5 w-5 text-gray-500" />
+          <CardTitle>셀럽별 집계</CardTitle>
+        </div>
+        {celebAggregates.length === 0 ? (
+          <div className="px-5 py-8 text-center text-sm text-gray-400">집계할 방송이 없습니다.</div>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                  <th className="px-5 py-2 text-left">셀럽 (몰)</th>
+                  <th className="px-3 py-2 text-right">방송 수</th>
+                  <th className="px-3 py-2 text-right">총매출</th>
+                  <th className="px-3 py-2 text-right">본사상품 매출</th>
+                  <th className="px-5 py-2 text-right">자기상품 매출</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {celebAggregates.map((c) => (
+                  <tr key={c.mallId} className="hover:bg-gray-50/50">
+                    <td className="px-5 py-3">
+                      <p className="font-medium text-gray-900">{c.mallName}</p>
+                      <p className="text-xs text-gray-500">{c.host}</p>
+                    </td>
+                    <td className="px-3 py-3 text-right text-gray-700">{c.count}회</td>
+                    <td className="px-3 py-3 text-right font-semibold text-gray-900">{formatKRW(c.revenue)}</td>
+                    <td className="px-3 py-3 text-right text-blue-600">{formatKRW(c.parent)}</td>
+                    <td className="px-5 py-3 text-right text-gray-700">{formatKRW(c.own)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       {/* 최근 종료 방송 */}

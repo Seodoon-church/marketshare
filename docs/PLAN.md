@@ -4,6 +4,13 @@
 기존 PHP 기반 "마켓인사이드" 플랫폼을 **Next.js + Firebase** 기반으로 재구축.
 쇼핑몰을 분양하고, 분양몰 상품이 메인 사이트에도 통합 게시되는 마켓플레이스 플랫폼.
 
+## 진행 현황 (2026-12-10)
+- **Phase 1~6 완료** (인증·UI·상품·멀티테넌트·테마·관리자·게시판/리뷰/마이페이지 구현, MVP 배포).
+- **커머스 백화점형 리디자인 v2 완료** — 소비자 12화면, 토큰 공존 전략.
+- **MCN 라이브커머스 완료** — 방송상품 설정 UI, 양방향 방송 수수료 계산·정산(본사 역집계 포함), 소비자 /live v2, 외부 라이브(YouTube) 임베드. Functions 배포됨(Node 22).
+- **Phase 4 결제(진행 중)** — 서버 체크아웃(processCheckout)+PortOne 흐름 배선 완료. **PortOne 실키 미설정**이라 데모 폴백 상태 → 실키 설정 시 실가동(다음 세션).
+- 미완: PortOne 실결제 가동 검증, 본인인증/보안(Phase 7), 마이그레이션/최적화(Phase 8).
+
 ## 기술 스택
 - **Frontend**: Next.js 15 (App Router, TypeScript, Tailwind CSS)
 - **Backend**: Firebase (Firestore, Auth, Cloud Functions, Storage, Hosting)

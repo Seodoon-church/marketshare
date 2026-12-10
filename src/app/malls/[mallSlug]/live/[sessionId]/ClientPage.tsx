@@ -4,9 +4,7 @@ import React from 'react';
 import { useMallSlug } from '@/lib/hooks/useMallSlug';
 import { useMallBySlug } from '@/lib/hooks/useMall';
 import { useLiveSession } from '@/lib/hooks/useLiveSession';
-import { useLiveChat } from '@/lib/hooks/useLiveChat';
 import { useProducts } from '@/lib/hooks/useProducts';
-import { useAuthStore } from '@/store/auth-store';
 import { useCartStore } from '@/store/cart-store';
 import { FullPageLoader } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -62,7 +60,6 @@ export default function ClientPage({
   const [showToast, setShowToast] = React.useState(false);
   const [toastMessage, setToastMessage] = React.useState('');
 
-  const user = useAuthStore((state) => state.user);
   const addToCart = useCartStore((state) => state.addItem);
 
   // Filter products for this live session
@@ -175,7 +172,7 @@ export default function ClientPage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
             {/* Preview Image */}
-            <div className="relative aspect-video bg-gradient-to-br from-purple-500 via-pink-500 to-red-500">
+            <div className="relative aspect-video bg-accent-4">
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
                 <CalendarIcon className="h-24 w-24 mb-4 opacity-80" />
                 <h2 className="text-3xl font-bold mb-2">방송 예정</h2>
@@ -221,7 +218,7 @@ export default function ClientPage({
                         <h4 className="font-medium text-sm text-gray-900 line-clamp-2 mb-1">
                           {product.name}
                         </h4>
-                        <p className="text-purple-600 font-bold">
+                        <p className="text-accent-4 font-bold">
                           {formatKRW(product.salePrice || product.price)}
                         </p>
                       </div>
@@ -325,9 +322,9 @@ export default function ClientPage({
 
               {/* Featured Product */}
               {featuredProduct && (
-                <div className="bg-gradient-to-r from-purple-50 to-pink-50 px-6 py-6 border-b">
+                <div className="bg-accent-1 px-6 py-6 border-b">
                   <div className="flex items-center gap-2 mb-4">
-                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                    <div className="w-2 h-2 bg-clay-2 rounded-full animate-pulse" />
                     <h2 className="text-lg font-bold text-gray-900">
                       현재 소개 상품
                     </h2>
@@ -345,7 +342,7 @@ export default function ClientPage({
                               {formatKRW(featuredProduct.price)}
                             </div>
                           )}
-                        <div className="text-2xl font-bold text-purple-600">
+                        <div className="text-2xl font-bold text-accent-4">
                           {formatKRW(
                             featuredProduct.salePrice || featuredProduct.price
                           )}
@@ -353,7 +350,7 @@ export default function ClientPage({
                       </div>
                       <button
                         onClick={() => handleAddToCart(featuredProduct)}
-                        className="w-full px-4 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors flex items-center justify-center gap-2"
+                        className="w-full px-4 py-3 bg-accent-4 text-white rounded-lg font-semibold hover:bg-accent-5 transition-colors flex items-center justify-center gap-2"
                       >
                         <ShoppingCartIcon className="h-5 w-5" />
                         장바구니 담기
@@ -433,9 +430,9 @@ export default function ClientPage({
 
           {/* Featured Product */}
           {featuredProduct && (
-            <div className="bg-gradient-to-r from-purple-50 to-pink-50 px-4 py-4 border-b">
+            <div className="bg-accent-1 px-4 py-4 border-b">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                <div className="w-2 h-2 bg-clay-2 rounded-full animate-pulse" />
                 <h2 className="text-sm font-bold text-gray-900">현재 소개 상품</h2>
               </div>
               <div className="flex gap-3 bg-white rounded-lg p-3 shadow-md">
@@ -444,7 +441,7 @@ export default function ClientPage({
                   <h3 className="font-bold text-sm text-gray-900 mb-1 line-clamp-2">
                     {featuredProduct.name}
                   </h3>
-                  <div className="text-lg font-bold text-purple-600 mb-2">
+                  <div className="text-lg font-bold text-accent-4 mb-2">
                     {formatKRW(
                       featuredProduct.salePrice || featuredProduct.price
                     )}

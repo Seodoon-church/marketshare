@@ -54,6 +54,8 @@ export const onSettlementComplete = onDocumentUpdated(
       const platformCommission = (afterData.totalCommission as number) || 0;
       const broadcastCommission =
         (afterData.totalBroadcastCommission as number) || 0;
+      const broadcastRevenueFromChildren =
+        (afterData.broadcastRevenueFromChildren as number) || 0;
       const pgFees = Math.round(totalSales * 0.033);
       const netAmount = totalSales - platformCommission - pgFees;
       const now = admin.firestore.FieldValue.serverTimestamp();
@@ -95,6 +97,7 @@ export const onSettlementComplete = onDocumentUpdated(
           totalOrders: orderCount,
           platformCommission: platformCommission,
           broadcastCommission: broadcastCommission,
+          broadcastRevenueFromChildren: broadcastRevenueFromChildren,
           pgFees: pgFees,
           netAmount: netAmount,
           orderBreakdown: orderBreakdown,

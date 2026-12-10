@@ -488,7 +488,8 @@ export interface Settlement {
   totalSales: number;
   totalCommission: number;
   totalReferralCommission: number;
-  totalBroadcastCommission?: number;     // MCN 셀럽 방송 수수료 합
+  totalBroadcastCommission?: number;     // MCN 셀럽 방송 수수료 합(셀럽 몫)
+  broadcastRevenueFromChildren?: number; // MCN 본사: 셀럽몰 통한 본사상품 수익(역집계)
   totalSettlement: number;
   orderCount: number;
   orderIds: string[];

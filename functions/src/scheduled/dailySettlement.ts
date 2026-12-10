@@ -5,6 +5,7 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
+import { hqBroadcastShare } from "../payments/broadcastSplit";
 
 const db = admin.firestore();
 
@@ -104,9 +105,34 @@ export const dailySettlement = onSchedule(
           return data.status !== "refunded" && data.isRefunded !== true;
         });
 
-        if (validOrders.length === 0) {
+        // MCN 본사: 셀럽몰 주문의 '본사 몫'(본사상품 매출 − 방송 수수료) 역집계
+        const isMCNHq =
+          mallData.isMCN === true &&
+          Array.isArray(mallData.childMallIds) &&
+          mallData.childMallIds.length > 0;
+        let broadcastRevenueFromChildren = 0;
+        if (isMCNHq) {
+          for (const childId of mallData.childMallIds as string[]) {
+            const childSnap = await db
+              .collection(`malls/${childId}/orders`)
+              .where("status", "==", "delivered")
+              .where("deliveredAt", ">=", admin.firestore.Timestamp.fromDate(startOfDay))
+              .where("deliveredAt", "<=", admin.firestore.Timestamp.fromDate(endOfDay))
+              .get();
+            for (const od of childSnap.docs) {
+              const d = od.data();
+              if (d.status === "refunded" || d.isRefunded === true) continue;
+              broadcastRevenueFromChildren += hqBroadcastShare(
+                (d.parentProductRevenue as number) || 0,
+                (d.broadcastCommission as number) || 0
+              );
+            }
+          }
+        }
+
+        if (validOrders.length === 0 && broadcastRevenueFromChildren === 0) {
           logger.info(
-            `[일일 정산] ${mallName}(${mallId}): 정산 대상 주문 없음`
+            `[일일 정산] ${mallName}(${mallId}): 정산 대상 없음`
           );
           continue;
         }
@@ -167,10 +193,11 @@ export const dailySettlement = onSchedule(
         }
 
         // 셀럽몰: 주문별 settlementAmount(본사상품 몫 제외, 방송수수료 포함) 합에서 PG수수료만 차감.
-        // 일반몰: 기존 공식 유지.
-        const totalSettlement = isCelebMall
+        // 일반몰: 기존 공식. + MCN 본사: 셀럽몰 통한 본사상품 수익 가산.
+        const baseSettlement = isCelebMall
           ? totalOrderSettlement - totalPgFees
           : totalSales - totalCommission - totalReferralCommission - totalPgFees;
+        const totalSettlement = baseSettlement + broadcastRevenueFromChildren;
 
         // 4. 정산 레코드 생성
         await settlementRef.set({
@@ -185,6 +212,7 @@ export const dailySettlement = onSchedule(
           totalCommission: totalCommission,
           totalReferralCommission: totalReferralCommission,
           totalBroadcastCommission: totalBroadcastCommission,
+          broadcastRevenueFromChildren: broadcastRevenueFromChildren,
           totalPgFees: totalPgFees,
           totalSettlement: totalSettlement,
           orderCount: validOrders.length,

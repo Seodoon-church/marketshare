@@ -31,6 +31,17 @@ export function lineBroadcastCommission(
 }
 
 /**
+ * 셀럽몰 주문에서 본사(MCN)가 가져가는 몫 = 본사상품 매출 − 셀럽 방송 수수료.
+ * 음수 방지(0 하한). 본사 settlement 역집계에 사용.
+ */
+export function hqBroadcastShare(
+  parentProductRevenue: number,
+  broadcastCommission: number
+): number {
+  return Math.max(0, parentProductRevenue - broadcastCommission);
+}
+
+/**
  * 몰 정산 금액 계산.
  * - 셀럽몰: 본사 수수료는 자기상품에만(셀럽→본사). 본사상품은 방송 수수료만 셀럽 몫.
  *   settlement = ownProductRevenue - commission + broadcastCommission
